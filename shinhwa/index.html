@@ -199,6 +199,22 @@
         <!-- 상단 KPI 요약 카드 4종 -->
         <div id="schedule-kpi-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
 
+        <!-- 메인 화면 빠른 현장·업무 메모란 (항상 바로 보이도록 상단 배치, 메모 탭과 실시간 연동) -->
+        <div class="bg-amber-50/80 rounded-2xl border border-amber-200 p-4 shadow-sm space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-black text-amber-950">📌 빠른 현장 · 업무 메모</span>
+              <span id="quick-memo-count" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900">0건</span>
+            </div>
+            <button type="button" onclick="switchTab('custom', 'memo_main')" class="text-xs font-bold text-[#1B365D] hover:underline">전체 메모 탭 열기 →</button>
+          </div>
+          <div class="flex gap-2">
+            <input type="text" id="quick-memo-input" onkeydown="if(event.key==='Enter') addQuickMemo()" placeholder="급한 자재발주, 전화요청, 현장 특이사항을 적고 저장하세요..." class="flex-1 px-3.5 py-2 border border-amber-300 rounded-xl text-xs bg-white focus:border-[#1B365D] outline-none font-medium" />
+            <button type="button" onclick="addQuickMemo()" class="navy-bg text-white px-4 py-2 rounded-xl text-xs font-bold shrink-0 shadow-sm">+ 메모 저장</button>
+          </div>
+          <div id="quick-memo-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1"></div>
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <!-- 월간 캘린더 -->
           <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
@@ -234,19 +250,6 @@
               <button onclick="applyScheduleFilter('DONE', false)" data-sfilter="DONE" class="sch-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">시공완료</button>
             </div>
             <div id="schedule-list-container" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
-
-            <!-- 메인 화면 빠른 메모란 -->
-            <div class="pt-3 border-t border-slate-200 space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-black text-slate-800">📌 빠른 현장 · 업무 메모</span>
-                <span id="quick-memo-count" class="text-[11px] font-bold text-slate-400">0건</span>
-              </div>
-              <div class="flex gap-1.5">
-                <input type="text" id="quick-memo-input" onkeydown="if(event.key==='Enter') addQuickMemo()" placeholder="급한 자재발주, 전화요청, 특이사항 메모..." class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs bg-amber-50/40 focus:bg-white focus:border-[#1B365D] outline-none" />
-                <button type="button" onclick="addQuickMemo()" class="navy-bg text-white px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">저장</button>
-              </div>
-              <div id="quick-memo-list" class="space-y-1.5 max-h-44 overflow-y-auto pr-1"></div>
-            </div>
           </div>
         </div>
       </section>
@@ -523,20 +526,37 @@
       <!-- =================================================================== -->
       <section id="tab-custom" class="tab-view hidden space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 id="custom-tab-view-title" class="text-lg sm:text-xl font-black text-slate-900">📌 맞춤 업무 메뉴</h2>
-            <p class="text-xs text-slate-500">대표님이 직접 추가한 전용 업무 보드입니다. 항목 추가·완료 체크·메모가 자동 저장됩니다.</p>
+          <div class="flex-1 min-w-[220px]">
+            <div class="flex items-center gap-2">
+              <h2 id="custom-tab-view-title" class="text-lg sm:text-xl font-black text-slate-900">📌 맞춤 업무 메뉴</h2>
+              <button type="button" onclick="toggleCustomTabMetaEditor()" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">✏️ 탭 정보수정</button>
+            </div>
+            <p id="custom-tab-view-desc" class="text-xs text-slate-500 mt-0.5">대표님이 직접 추가한 전용 업무 보드입니다. 항목 추가·수정·완료 체크가 자동 저장됩니다.</p>
           </div>
           <div class="flex gap-2">
-            <button onclick="openCompanySettingsModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold">⚙️ 탭 이름/목록 수정</button>
+            <button onclick="openCompanySettingsModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold">⚙️ 메뉴 순서·목록 관리</button>
             <button onclick="addCustomTabEntry()" class="navy-bg text-white px-4 py-2 rounded-xl text-xs font-bold">+ 항목 추가</button>
+          </div>
+        </div>
+
+        <!-- 맞춤 탭 이름 · 설명 · 입력 안내문구 직접 수정 패널 -->
+        <div id="custom-tab-meta-editor" class="hidden bg-amber-50/80 rounded-2xl border border-amber-200 p-3.5 space-y-2.5 text-xs">
+          <div class="font-bold text-amber-950">✏️ 현재 추가 업무 탭 이름 및 양식 안내 수정</div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <input type="text" id="edit-ctab-icon" maxlength="2" placeholder="아이콘" class="sm:col-span-1 px-2 py-2 border border-amber-300 rounded-xl bg-white text-center font-bold" />
+            <input type="text" id="edit-ctab-label" placeholder="탭 메뉴 이름" class="sm:col-span-4 px-3 py-2 border border-amber-300 rounded-xl bg-white font-bold" />
+            <input type="text" id="edit-ctab-desc" placeholder="상단 설명 문구 (예: 거래처별 발주·특이사항 기록)" class="sm:col-span-7 px-3 py-2 border border-amber-300 rounded-xl bg-white" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="toggleCustomTabMetaEditor()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-bold">닫기</button>
+            <button type="button" onclick="saveCustomTabMeta()" class="px-4 py-1.5 rounded-lg navy-bg text-white font-bold">탭 정보 저장</button>
           </div>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
-            <input type="text" id="custom-entry-title" placeholder="항목명 / 업체명 / 자재명 입력" class="sm:col-span-4 px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold" />
-            <input type="text" id="custom-entry-detail" placeholder="세부 내용, 연락처, 규격, 금액 등 자유 기록" class="sm:col-span-6 px-3 py-2 border border-slate-300 rounded-xl bg-white" />
+            <input type="text" id="custom-entry-title" onkeydown="if(event.key==='Enter') addCustomTabEntry()" placeholder="항목명 / 업체명 / 자재명 입력" class="sm:col-span-4 px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold" />
+            <input type="text" id="custom-entry-detail" onkeydown="if(event.key==='Enter') addCustomTabEntry()" placeholder="세부 내용, 연락처, 규격, 금액 등 자유 기록" class="sm:col-span-6 px-3 py-2 border border-slate-300 rounded-xl bg-white" />
             <button onclick="addCustomTabEntry()" class="sm:col-span-2 navy-bg text-white py-2 px-3 rounded-xl font-bold">+ 등록</button>
           </div>
           <div id="custom-tab-entries-list" class="space-y-2"></div>
@@ -1031,15 +1051,19 @@
       ],
       projects: [
         {
-          id: 'p_1',
+          id: 'p1',
           clientName: '여수시육아종합지원센터',
           title: '전면 플렉스간판 및 유리창 시트시공',
-          spec: '4000x900mm 플렉스 / 실사출력 시트',
-          updatedAt: '2027-01-05',
+          spec: '전면 4000x900mm / 출입구 시트',
+          updatedAt: '2027-01-01',
           photos: {
-            site: [{ id: 'ph1', caption: '시공 전 전면 실측', url: createSvgPlaceholder('시공 전 현장 실측', '가로 4000 x 세로 900mm', '#1e3a8a', '#3b82f6', '📏') }],
-            draft: [{ id: 'ph2', caption: '최종 확정 시안', url: createSvgPlaceholder('여수시육아종합지원센터 시안', '고딕 볼드 / 네이비 포인트', '#0f766e', '#14b8a6', '🎨') }],
-            done: [{ id: 'ph3', caption: '간판 및 시트 시공완료', url: createSvgPlaceholder('현장 시공 완료 사진', '점등 및 마감 확인 완료', '#1B365D', '#475569', '✅') }]
+            site: [
+              { id: 'ph_1', caption: '현장 실측 전경', url: createSvgPlaceholder('현장 실측 전경', '4000 x 900 mm', '#1B365D', '#334155', '📏') }
+            ],
+            draft: [
+              { id: 'ph_2', caption: '전면 간판 시안 1안', url: createSvgPlaceholder('전면 간판 시안', '디자인신화 시안 확정본', '#0f766e', '#115e59', '🎨') }
+            ],
+            done: []
           }
         }
       ]
@@ -1076,16 +1100,28 @@
             { id: 'clients', kind: 'builtin', icon: '🏢', label: mergedLabels.clients, ownerOnly: true },
             { id: 'statement', kind: 'builtin', icon: '🧾', label: mergedLabels.statement, ownerOnly: true },
             { id: 'ledger', kind: 'builtin', icon: '💼', label: mergedLabels.ledger, ownerOnly: true },
-            ...customTabs.map(c => ({ id: c.id, kind: 'custom', icon: c.icon || '📌', label: c.label, ownerOnly: Boolean(c.ownerOnly) }))
+            { id: 'memo_main', kind: 'custom', icon: '📌', label: '메모', ownerOnly: false },
+            ...customTabs.filter(ct => ct.id !== 'memo_main' && ct.label !== '메모').map(ct => ({ ...ct, kind: 'custom' }))
           ];
         } else {
-          // 기존 저장 데이터에서도 거래처DB 목록은 대표님 전용으로 보정
-          navItems = navItems.map(item => item.id === 'clients' ? { ...item, ownerOnly: true } : item);
-        }
-
-        // 추가 업무 메뉴에 '메모' 탭이 없으면 자동 보장
-        if (!navItems.some(item => item.id === 'memo_main' || item.label === '메모')) {
-          navItems.push({ id: 'memo_main', kind: 'custom', icon: '📌', label: '메모', ownerOnly: false });
+          // 기본 3개 -> 대표전용 3개(거래처DB, 거래명세서, 매출DB) -> 추가업무 메모
+          const wantedOrder = ['schedule', 'quotes', 'gallery', 'clients', 'statement', 'ledger', 'memo_main'];
+          const byId = {};
+          navItems.forEach(item => { byId[item.id] = item; });
+          const ordered = [];
+          wantedOrder.forEach(id => {
+            if (byId[id]) {
+              const item = { ...byId[id] };
+              if (id === 'clients' || id === 'statement' || id === 'ledger') item.ownerOnly = true;
+              if (id === 'memo_main') { item.kind = 'custom'; item.ownerOnly = false; }
+              ordered.push(item);
+              delete byId[id];
+            } else if (id === 'memo_main') {
+              ordered.push({ id: 'memo_main', kind: 'custom', icon: '📌', label: '메모', ownerOnly: false });
+            }
+          });
+          Object.values(byId).forEach(rest => ordered.push(rest));
+          navItems = ordered;
         }
 
         return {
@@ -2846,7 +2882,10 @@
     }
 
     function renderCustomNavMenu() {
-      const items = appState.navItems || DEFAULT_DATA.navItems;
+      const items = [...(appState.navItems || DEFAULT_DATA.navItems)];
+      if (!items.some(i => i.id === 'memo_main' || i.label === '메모')) {
+        items.push({ id: 'memo_main', kind: 'custom', icon: '📌', label: '메모', ownerOnly: false });
+      }
       const generalBox = document.getElementById('dynamic-sidebar-nav');
       const ownerBox = document.getElementById('dynamic-owner-nav');
       const customBox = document.getElementById('dynamic-custom-nav');
@@ -2953,6 +2992,74 @@
       return cTab && (cTab.id === 'memo_main' || cTab.label === '메모');
     }
 
+    let editingCustomEntryId = '';
+
+    function toggleCustomTabMetaEditor() {
+      const box = document.getElementById('custom-tab-meta-editor');
+      if (!box) return;
+      const cTab = (appState.navItems || []).find(t => t.id === currentCustomTabId) || (appState.customTabs || []).find(t => t.id === currentCustomTabId);
+      if (!cTab) return;
+      if (box.classList.contains('hidden')) {
+        document.getElementById('edit-ctab-icon').value = cTab.icon || '📌';
+        document.getElementById('edit-ctab-label').value = cTab.label || '';
+        document.getElementById('edit-ctab-desc').value = cTab.desc || '';
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function saveCustomTabMeta() {
+      const cTab = (appState.navItems || []).find(t => t.id === currentCustomTabId);
+      if (!cTab) return;
+      const newLabel = document.getElementById('edit-ctab-label').value.trim();
+      if (!newLabel) { showToast('메뉴 이름을 입력해 주세요.', 'warn'); return; }
+      cTab.icon = (document.getElementById('edit-ctab-icon').value || '📌').trim();
+      cTab.label = newLabel;
+      cTab.desc = document.getElementById('edit-ctab-desc').value.trim();
+      appState.customTabs = (appState.navItems || []).filter(t => t.kind === 'custom');
+      saveState();
+      applyCompanyAndTabLabelsToUI();
+      document.getElementById('custom-tab-meta-editor').classList.add('hidden');
+      renderCustomTabView();
+      showToast('탭 이름 및 설명이 수정되었습니다.');
+    }
+
+    function startEditCustomTabEntry(entryId) {
+      editingCustomEntryId = entryId;
+      renderCustomTabView();
+    }
+
+    function saveEditedCustomTabEntry(entryId, isMemo) {
+      const newTitle = document.getElementById('edit-ce-title-' + entryId)?.value.trim() || '';
+      const newDetail = document.getElementById('edit-ce-detail-' + entryId)?.value.trim() || '';
+      if (!newTitle) { showToast('내용을 입력해 주세요.', 'warn'); return; }
+
+      if (isMemo) {
+        const item = (appState.quickMemos || []).find(m => m.id === entryId);
+        if (item) {
+          item.text = newTitle;
+          item.detail = newDetail;
+        }
+        editingCustomEntryId = '';
+        saveState();
+        renderCustomTabView();
+        renderQuickMemos();
+        showToast('메모가 수정되었습니다.');
+      } else {
+        const list = appState.customTabEntries?.[currentCustomTabId] || [];
+        const found = list.find(x => x.id === entryId);
+        if (found) {
+          found.title = newTitle;
+          found.detail = newDetail;
+        }
+        editingCustomEntryId = '';
+        saveState();
+        renderCustomTabView();
+        showToast('항목 내용이 수정되었습니다.');
+      }
+    }
+
     function renderCustomTabView() {
       const cTab = (appState.navItems || []).find(t => t.id === currentCustomTabId) || (appState.customTabs || []).find(t => t.id === currentCustomTabId);
       if (!cTab) { switchTab('schedule'); return; }
@@ -2960,6 +3067,12 @@
       document.getElementById('custom-tab-view-title').textContent = linkedMemo
         ? `${cTab.icon || '📌'} ${cTab.label} (메인 화면 빠른 메모와 실시간 연동)`
         : `${cTab.icon || '📌'} ${cTab.label}`;
+      const descEl = document.getElementById('custom-tab-view-desc');
+      if (descEl) {
+        descEl.textContent = cTab.desc || (linkedMemo
+          ? '메인 화면 빠른 메모와 실시간으로 동기화됩니다. 항목 추가·수정·완료 체크가 가능합니다.'
+          : '대표님이 직접 추가한 전용 업무 보드입니다. 항목 추가·수정·완료 체크가 자동 저장됩니다.');
+      }
 
       const box = document.getElementById('custom-tab-entries-list');
       if (linkedMemo) {
@@ -2968,7 +3081,20 @@
           box.innerHTML = `<div class="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">등록된 메모가 없습니다. 위 입력칸이나 메인 화면에서 메모를 추가해 보세요.</div>`;
           return;
         }
-        box.innerHTML = memos.map(item => `
+        box.innerHTML = memos.map(item => {
+          if (editingCustomEntryId === item.id) {
+            return `
+              <div class="p-3 rounded-xl border-2 border-[#1B365D] bg-blue-50/40 space-y-2 text-xs">
+                <input type="text" id="edit-ce-title-${item.id}" value="${item.text.replace(/"/g, '&quot;')}" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white font-bold" />
+                <input type="text" id="edit-ce-detail-${item.id}" value="${(item.detail || '').replace(/"/g, '&quot;')}" placeholder="세부 메모 (선택)" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                <div class="flex justify-end gap-1.5">
+                  <button type="button" onclick="editingCustomEntryId=''; renderCustomTabView();" class="px-2.5 py-1 rounded bg-slate-200 font-bold">취소</button>
+                  <button type="button" onclick="saveEditedCustomTabEntry('${item.id}', true)" class="px-3 py-1 rounded navy-bg text-white font-bold">수정 저장</button>
+                </div>
+              </div>
+            `;
+          }
+          return `
           <div class="p-3 rounded-xl border flex items-center justify-between gap-3 ${item.done ? 'bg-slate-50 border-slate-200 opacity-65' : 'bg-amber-50/50 border-amber-200'}">
             <label class="flex items-start gap-2.5 cursor-pointer flex-1">
               <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleQuickMemo('${item.id}')" class="mt-1 rounded" />
@@ -2978,9 +3104,13 @@
                 <div class="text-[10px] text-slate-400 mt-0.5">${item.createdAt || ''} · 메인화면 연동</div>
               </div>
             </label>
-            <button onclick="deleteQuickMemo('${item.id}')" class="text-xs text-slate-400 hover:text-rose-600 shrink-0 font-bold">삭제</button>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="startEditCustomTabEntry('${item.id}')" class="text-xs text-[#1B365D] hover:underline font-bold">✏️ 수정</button>
+              <button type="button" onclick="deleteQuickMemo('${item.id}')" class="text-xs text-slate-400 hover:text-rose-600 font-bold">삭제</button>
+            </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
         return;
       }
 
@@ -2990,7 +3120,20 @@
         return;
       }
 
-      box.innerHTML = entries.map(item => `
+      box.innerHTML = entries.map(item => {
+        if (editingCustomEntryId === item.id) {
+          return `
+            <div class="p-3 rounded-xl border-2 border-[#1B365D] bg-blue-50/40 space-y-2 text-xs">
+              <input type="text" id="edit-ce-title-${item.id}" value="${item.title.replace(/"/g, '&quot;')}" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white font-bold" />
+              <input type="text" id="edit-ce-detail-${item.id}" value="${(item.detail || '').replace(/"/g, '&quot;')}" placeholder="세부 내용 입력" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white" />
+              <div class="flex justify-end gap-1.5">
+                <button type="button" onclick="editingCustomEntryId=''; renderCustomTabView();" class="px-2.5 py-1 rounded bg-slate-200 font-bold">취소</button>
+                <button type="button" onclick="saveEditedCustomTabEntry('${item.id}', false)" class="px-3 py-1 rounded navy-bg text-white font-bold">수정 저장</button>
+              </div>
+            </div>
+          `;
+        }
+        return `
         <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3 ${item.done ? 'bg-slate-50 opacity-65' : 'bg-white'}">
           <label class="flex items-start gap-2.5 cursor-pointer flex-1">
             <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleCustomTabEntry('${item.id}')" class="mt-1 rounded" />
@@ -3000,9 +3143,13 @@
               <div class="text-[10px] text-slate-400 mt-0.5">${item.createdAt || ''}</div>
             </div>
           </label>
-          <button onclick="deleteCustomTabEntry('${item.id}')" class="text-xs text-slate-400 hover:text-rose-600 shrink-0">삭제</button>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="startEditCustomTabEntry('${item.id}')" class="text-xs text-[#1B365D] hover:underline font-bold">✏️ 수정</button>
+            <button type="button" onclick="deleteCustomTabEntry('${item.id}')" class="text-xs text-slate-400 hover:text-rose-600 font-bold">삭제</button>
+          </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function addCustomTabEntry() {

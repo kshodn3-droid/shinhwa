@@ -115,19 +115,9 @@
       </div>
     </div>
 
-    <nav class="flex-1 p-3 space-y-1.5" id="desktop-nav">
-      <button onclick="switchTab('schedule')" data-tab="schedule" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-bold transition text-left bg-white text-[#1B365D] shadow">
-        <span>📅</span><span>작업 일정표 (메인)</span>
-      </button>
-      <button onclick="switchTab('quotes')" data-tab="quotes" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10">
-        <span>📝</span><span>자동 견적서 작성</span>
-      </button>
-      <button onclick="switchTab('gallery')" data-tab="gallery" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10">
-        <span>📸</span><span>업체별 시안·시공사진</span>
-      </button>
-      <button onclick="switchTab('clients')" data-tab="clients" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10">
-        <span>🏢</span><span>거래처DB 목록</span>
-      </button>
+    <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto" id="desktop-nav">
+      <!-- 기본 업무 메뉴 (순서 변경 가능) -->
+      <div id="dynamic-sidebar-nav" class="space-y-1.5"></div>
 
       <!-- 대표님 전용 잠금 영역 -->
       <div class="pt-3 mt-3 border-t border-white/15">
@@ -135,26 +125,21 @@
           <span>대표님 전용 (매출·정산)</span>
           <span id="nav-lock-icon">🔒</span>
         </div>
-        <button onclick="switchTab('statement')" data-tab="statement" class="nav-btn owner-only-nav w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-left text-blue-200/70 hover:bg-white/10">
-          <span class="flex items-center gap-3"><span>🧾</span><span>거래명세서 발행</span></span>
-          <span class="lock-badge text-xs">🔒</span>
-        </button>
-        <button onclick="switchTab('ledger')" data-tab="ledger" class="nav-btn owner-only-nav w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-left text-blue-200/70 hover:bg-white/10">
-          <span class="flex items-center gap-3"><span>💼</span><span>매출DB · 미수금</span></span>
-          <span class="lock-badge text-xs">🔒</span>
-        </button>
+        <div id="dynamic-owner-nav" class="space-y-1.5"></div>
       </div>
 
-      <!-- 대표님 직접 추가한 사용자 맞춤 메뉴 영역 -->
-      <div id="custom-tabs-nav-section" class="hidden pt-3 mt-3 border-t border-white/15 space-y-1">
-        <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center justify-between">
+      <!-- 추가 업무 메뉴 영역 (+ 편집) -->
+      <div class="pt-3 mt-3 border-t border-white/15">
+        <div class="px-3 pb-1.5 text-[10px] font-bold tracking-wider text-blue-300 flex items-center justify-between">
           <span>추가 업무 메뉴</span>
-          <button onclick="openCompanySettingsModal()" class="text-[10px] underline text-blue-200 hover:text-white">+ 편집</button>
+          <button type="button" onclick="openCompanySettingsModal()" class="text-[11px] text-amber-300 hover:underline font-bold">+ 편집</button>
         </div>
-        <div id="custom-tabs-nav-list" class="space-y-1"></div>
+        <div id="dynamic-custom-nav" class="space-y-1.5"></div>
       </div>
+    </nav>
 
-      <div class="text-[11px] text-blue-200 leading-relaxed pt-3" id="sidebar-company-info">
+    <div class="p-3.5 border-t border-white/15 space-y-2">
+      <div class="text-[11px] text-blue-200 leading-relaxed" id="sidebar-company-info">
         <div class="font-semibold text-white">대표 강세미 · 417-15-15247</div>
         <div>전남 여수시 화산1길</div>
       </div>
@@ -248,7 +233,20 @@
               <button onclick="applyScheduleFilter('CRANE', false)" data-sfilter="CRANE" class="sch-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">크레인</button>
               <button onclick="applyScheduleFilter('DONE', false)" data-sfilter="DONE" class="sch-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">시공완료</button>
             </div>
-            <div id="schedule-list-container" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
+            <div id="schedule-list-container" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
+
+            <!-- 메인 화면 빠른 메모란 -->
+            <div class="pt-3 border-t border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black text-slate-800">📌 빠른 현장 · 업무 메모</span>
+                <span id="quick-memo-count" class="text-[11px] font-bold text-slate-400">0건</span>
+              </div>
+              <div class="flex gap-1.5">
+                <input type="text" id="quick-memo-input" onkeydown="if(event.key==='Enter') addQuickMemo()" placeholder="급한 자재발주, 전화요청, 특이사항 메모..." class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs bg-amber-50/40 focus:bg-white focus:border-[#1B365D] outline-none" />
+                <button type="button" onclick="addQuickMemo()" class="navy-bg text-white px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">저장</button>
+              </div>
+              <div id="quick-memo-list" class="space-y-1.5 max-h-44 overflow-y-auto pr-1"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -549,26 +547,7 @@
   </main>
 
   <!-- 모바일 하단 탭 바 -->
-  <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-6 py-1.5 text-center shadow-lg">
-    <button onclick="switchTab('schedule')" data-tab="schedule" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-bold text-[#1B365D]">
-      <span class="text-base">📅</span><span>일정표</span>
-    </button>
-    <button onclick="switchTab('quotes')" data-tab="quotes" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-medium text-slate-500">
-      <span class="text-base">📝</span><span>견적서</span>
-    </button>
-    <button onclick="switchTab('gallery')" data-tab="gallery" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-medium text-slate-500">
-      <span class="text-base">📸</span><span>시안·사진</span>
-    </button>
-    <button onclick="switchTab('clients')" data-tab="clients" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-medium text-slate-500">
-      <span class="text-base">🏢</span><span>거래처</span>
-    </button>
-    <button onclick="switchTab('statement')" data-tab="statement" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-medium text-slate-500">
-      <span class="text-base">🧾</span><span>명세서🔒</span>
-    </button>
-    <button onclick="switchTab('ledger')" data-tab="ledger" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-medium text-slate-500">
-      <span class="text-base">💼</span><span>매출DB🔒</span>
-    </button>
-  </nav>
+  <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 flex overflow-x-auto py-1.5 px-1 text-center shadow-lg"></nav>
 
   <datalist id="client-datalist"></datalist>
 
@@ -743,47 +722,17 @@
           </div>
         </div>
 
-        <div class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-          <div class="font-bold text-sm navy-text">2. 왼쪽 기본 메뉴 탭 이름 & 아이콘 수정</div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[11px] text-slate-500 mb-0.5">탭 1 (일정표)</label>
-              <input type="text" id="cfg-tab-schedule" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-500 mb-0.5">탭 2 (견적서)</label>
-              <input type="text" id="cfg-tab-quotes" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-500 mb-0.5">탭 3 (시안·사진)</label>
-              <input type="text" id="cfg-tab-gallery" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-500 mb-0.5">탭 4 (거래처)</label>
-              <input type="text" id="cfg-tab-clients" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-500 mb-0.5">탭 5 (거래명세서 🔒)</label>
-              <input type="text" id="cfg-tab-statement" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-500 mb-0.5">탭 6 (매출DB 🔒)</label>
-              <input type="text" id="cfg-tab-ledger" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
-            </div>
-          </div>
-        </div>
-
         <div class="space-y-2.5 bg-amber-50/70 p-3.5 rounded-xl border border-amber-200">
           <div class="flex items-center justify-between">
-            <div class="font-bold text-sm text-amber-950">3. 왼쪽 메뉴에 새 업무 탭 추가 · 삭제 · 순서</div>
-            <button onclick="addCustomTabRowInSettings()" class="px-2.5 py-1 rounded-lg navy-bg text-white text-[11px] font-bold">+ 새 탭 추가</button>
+            <div class="font-bold text-sm text-amber-950">2. 왼쪽 메뉴 항목 추가 · 이름수정 · 순서 변경 (▲/▼)</div>
+            <button type="button" onclick="addCustomTabRowInSettings()" class="px-2.5 py-1 rounded-lg navy-bg text-white text-[11px] font-bold">+ 새 메뉴 추가</button>
           </div>
-          <p class="text-[11px] text-amber-800">예: 외주·자재처, 크레인배차 일지, 현장 체크리스트 등 필요한 메뉴를 자유롭게 추가하세요.</p>
-          <div id="cfg-custom-tabs-list" class="space-y-2"></div>
+          <p class="text-[11px] text-amber-800">기본 메뉴와 새로 추가한 메뉴 모두 ▲/▼ 버튼으로 왼쪽 사이드바 순서를 자유롭게 바꿀 수 있습니다.</p>
+          <div id="cfg-unified-tabs-list" class="space-y-1.5"></div>
         </div>
 
         <div class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-          <div class="font-bold text-sm navy-text">4. 일정 작업 유형 · 진행 상태 항목 직접 수정 (쉼표로 구분)</div>
+          <div class="font-bold text-sm navy-text">3. 일정 작업 유형 · 진행 상태 항목 직접 수정 (쉼표로 구분)</div>
           <div>
             <label class="block font-bold text-slate-600 mb-1">작업 유형 목록 (예: 상담, 실측, 시안작업, 제작/출력, 현장시공, 크레인배차)</label>
             <input type="text" id="cfg-scheduleTypes" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white font-semibold" />
@@ -796,7 +745,7 @@
 
         <div class="space-y-2.5 bg-emerald-50/70 p-3.5 rounded-xl border border-emerald-200">
           <div class="flex items-center justify-between">
-            <div class="font-bold text-sm text-emerald-950">5. 구글 스프레드시트 실시간 연동 (PC ↔ 휴대폰 공유)</div>
+            <div class="font-bold text-sm text-emerald-950">4. 구글 스프레드시트 실시간 연동 (PC ↔ 휴대폰 공유)</div>
             <span id="gsheet-sync-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">미연결</span>
           </div>
           <p class="text-[11px] text-emerald-800 leading-relaxed">
@@ -816,7 +765,7 @@
         </div>
 
         <div class="space-y-2 bg-blue-50/70 p-3.5 rounded-xl border border-blue-200">
-          <div class="font-bold text-xs navy-text">6. 내 설정 및 데이터 파일 백업 / 복원 (PC↔폰 이동용)</div>
+          <div class="font-bold text-xs navy-text">5. 내 설정 및 데이터 파일 백업 / 복원 (PC↔폰 이동용)</div>
           <div class="flex gap-2">
             <button onclick="exportBackupJson()" class="flex-1 py-2 px-3 rounded-lg bg-white border border-[#1B365D] navy-text font-bold hover:bg-blue-50">
               📥 백업 파일 저장(.json)
@@ -866,15 +815,15 @@
       </div>
       <div class="space-y-3 text-sm">
         <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">거래처명</label>
-          <input type="text" id="prj-client" list="client-datalist" placeholder="업체명 선택 또는 입력" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          <label class="block text-xs font-bold text-slate-600 mb-1">거래처명 (업체명만 입력해도 바로 등록 가능) *</label>
+          <input type="text" id="prj-client" list="client-datalist" placeholder="업체명 선택 또는 입력" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold" />
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">공사 / 제작 건명</label>
-          <input type="text" id="prj-title" placeholder="예: 돌출 LED 채널간판 및 유리창 시트시공" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          <label class="block text-xs font-bold text-slate-600 mb-1">공사 / 제작 건명 (선택)</label>
+          <input type="text" id="prj-title" placeholder="예: 돌출 LED 채널간판 및 유리창 시트시공 (비워도 등록 가능)" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">규격 / 사양 메모</label>
+          <label class="block text-xs font-bold text-slate-600 mb-1">규격 / 사양 메모 (선택)</label>
           <input type="text" id="prj-spec" placeholder="예: 가로 3200 x 세로 800mm / 갈바프레임 지정색 도장" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
         </div>
       </div>
@@ -933,6 +882,26 @@
     <div id="lightbox-caption" class="mt-3 text-white text-sm font-medium bg-black/60 px-4 py-1.5 rounded-full"></div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- MODAL PIN: 대표님 모드 PIN 입력 모달 -->
+  <!-- ===================================================================== -->
+  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-base text-slate-900">🔐 대표님 전용 PIN 입력</h3>
+        <button onclick="closeModal('pin-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <div class="space-y-2 text-xs">
+        <p class="text-slate-500">거래명세서 및 매출DB·미수금 열람을 위해 PIN 번호를 입력하세요. (초기값: 1234)</p>
+        <input type="password" id="pin-input" maxlength="8" onkeydown="if(event.key==='Enter') verifyOwnerPin()" placeholder="PIN 번호 입력" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-center font-mono text-base font-bold" />
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeModal('pin-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">취소</button>
+        <button onclick="verifyOwnerPin()" class="navy-bg text-white px-4 py-2 rounded-xl text-xs font-bold">잠금 해제</button>
+      </div>
+    </div>
+  </div>
+
   <div id="print-area" class="hidden"></div>
 
   <script>
@@ -974,8 +943,22 @@
         statement: '거래명세서 발행',
         ledger: '매출DB · 미수금'
       },
-      customTabs: [],
+      navItems: [
+        { id: 'schedule', kind: 'builtin', icon: '📅', label: '작업 일정표 (메인)', ownerOnly: false },
+        { id: 'quotes', kind: 'builtin', icon: '📝', label: '자동 견적서 작성', ownerOnly: false },
+        { id: 'gallery', kind: 'builtin', icon: '📸', label: '업체별 시안·시공사진', ownerOnly: false },
+        { id: 'clients', kind: 'builtin', icon: '🏢', label: '거래처DB 목록', ownerOnly: true },
+        { id: 'statement', kind: 'builtin', icon: '🧾', label: '거래명세서 발행', ownerOnly: true },
+        { id: 'ledger', kind: 'builtin', icon: '💼', label: '매출DB · 미수금', ownerOnly: true },
+        { id: 'memo_main', kind: 'custom', icon: '📌', label: '메모', ownerOnly: false }
+      ],
+      customTabs: [
+        { id: 'memo_main', kind: 'custom', icon: '📌', label: '메모', ownerOnly: false }
+      ],
       customTabEntries: {},
+      quickMemos: [
+        { id: 'qm_1', text: '실사 출력용 유포지·라미네이팅 필름 재고 확인', done: false, createdAt: '01/01' }
+      ],
       customStamp: { url: '', size: 50 },
       scheduleTypes: ['상담', '실측', '시안작업', '제작/출력', '현장시공', '크레인배차'],
       scheduleStatuses: ['상담예정', '실측대기', '시안중', '제작중', '시공완료'],
@@ -1081,13 +1064,39 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
         const parsed = JSON.parse(raw);
+        const mergedLabels = { ...DEFAULT_DATA.tabLabels, ...(parsed.tabLabels || {}) };
+        const customTabs = Array.isArray(parsed.customTabs) ? parsed.customTabs : [];
+        let navItems = Array.isArray(parsed.navItems) && parsed.navItems.length > 0 ? parsed.navItems : null;
+
+        if (!navItems) {
+          navItems = [
+            { id: 'schedule', kind: 'builtin', icon: '📅', label: mergedLabels.schedule, ownerOnly: false },
+            { id: 'quotes', kind: 'builtin', icon: '📝', label: mergedLabels.quotes, ownerOnly: false },
+            { id: 'gallery', kind: 'builtin', icon: '📸', label: mergedLabels.gallery, ownerOnly: false },
+            { id: 'clients', kind: 'builtin', icon: '🏢', label: mergedLabels.clients, ownerOnly: true },
+            { id: 'statement', kind: 'builtin', icon: '🧾', label: mergedLabels.statement, ownerOnly: true },
+            { id: 'ledger', kind: 'builtin', icon: '💼', label: mergedLabels.ledger, ownerOnly: true },
+            ...customTabs.map(c => ({ id: c.id, kind: 'custom', icon: c.icon || '📌', label: c.label, ownerOnly: Boolean(c.ownerOnly) }))
+          ];
+        } else {
+          // 기존 저장 데이터에서도 거래처DB 목록은 대표님 전용으로 보정
+          navItems = navItems.map(item => item.id === 'clients' ? { ...item, ownerOnly: true } : item);
+        }
+
+        // 추가 업무 메뉴에 '메모' 탭이 없으면 자동 보장
+        if (!navItems.some(item => item.id === 'memo_main' || item.label === '메모')) {
+          navItems.push({ id: 'memo_main', kind: 'custom', icon: '📌', label: '메모', ownerOnly: false });
+        }
+
         return {
           ownerPin: parsed.ownerPin || '1234',
           googleSheetUrl: parsed.googleSheetUrl || '',
           companyInfo: { ...DEFAULT_DATA.companyInfo, ...(parsed.companyInfo || {}) },
-          tabLabels: { ...DEFAULT_DATA.tabLabels, ...(parsed.tabLabels || {}) },
-          customTabs: Array.isArray(parsed.customTabs) ? parsed.customTabs : [],
+          tabLabels: mergedLabels,
+          navItems,
+          customTabs,
           customTabEntries: parsed.customTabEntries || {},
+          quickMemos: Array.isArray(parsed.quickMemos) ? parsed.quickMemos : JSON.parse(JSON.stringify(DEFAULT_DATA.quickMemos)),
           customStamp: parsed.customStamp || { url: '', size: 50 },
           scheduleTypes: Array.isArray(parsed.scheduleTypes) && parsed.scheduleTypes.length > 0 ? parsed.scheduleTypes : [...DEFAULT_DATA.scheduleTypes],
           scheduleStatuses: Array.isArray(parsed.scheduleStatuses) && parsed.scheduleStatuses.length > 0 ? parsed.scheduleStatuses : [...DEFAULT_DATA.scheduleStatuses],
@@ -1191,35 +1200,6 @@
       }
     }
 
-    async function syncFromGoogleSheet(manual = false) {
-      const url = (document.getElementById('cfg-googleSheetUrl')?.value || appState.googleSheetUrl || '').trim();
-      if (!url) {
-        if (manual) showToast('먼저 구글 시트 웹 앱 URL을 입력해 주세요.', 'warn');
-        return;
-      }
-      try {
-        if (manual) showToast('구글 시트에서 최신 데이터를 불러오는 중...', 'info');
-        const res = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now());
-        const text = await res.text();
-        if (!text || text.trim() === '{}' || text.trim() === '') {
-          if (manual) showToast('구글 시트가 아직 비어 있습니다. 먼저 [지금 저장]을 눌러주세요.', 'info');
-          return;
-        }
-        const parsed = JSON.parse(text);
-        if (parsed && typeof parsed === 'object' && parsed.companyInfo) {
-          parsed.googleSheetUrl = url;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-          appState = loadState();
-          refreshAllViews();
-          updateGsheetBadge(true);
-          if (manual) showToast('구글 시트 최신 데이터 동기화 완료!');
-        }
-      } catch (err) {
-        updateGsheetBadge(false);
-        if (manual) showToast('구글 시트 불러오기 실패 (배포 권한을 "모든 사용자"로 확인하세요)', 'warn');
-      }
-    }
-
     function updateGsheetBadge(connected) {
       const badge = document.getElementById('gsheet-sync-badge');
       if (!badge) return;
@@ -1303,10 +1283,10 @@
       if (isOwnerMode) {
         isOwnerMode = false;
         updateAuthUI();
-        if (currentTab === 'statement' || currentTab === 'ledger') {
+        if (currentTab === 'clients' || currentTab === 'statement' || currentTab === 'ledger') {
           switchTab('schedule');
         }
-        showToast('직원 모드로 전환되었습니다. (매출DB 잠금)', 'info');
+        showToast('직원 모드로 전환되었습니다. (대표님 전용 메뉴 잠금)', 'info');
       } else {
         document.getElementById('pin-input').value = '';
         document.getElementById('pin-modal').classList.remove('hidden');
@@ -1355,14 +1335,14 @@
     }
 
     function switchTab(tab, customId = '') {
-      if ((tab === 'statement' || tab === 'ledger') && !isOwnerMode) {
+      if ((tab === 'clients' || tab === 'statement' || tab === 'ledger') && !isOwnerMode) {
         showToast('대표님 전용 메뉴입니다. 우측 상단에서 대표님 모드로 전환하세요.', 'warn');
         toggleAuthMode();
         return;
       }
 
       if (tab === 'custom' && customId) {
-        const cTab = (appState.customTabs || []).find(t => t.id === customId);
+        const cTab = (appState.navItems || []).find(t => t.id === customId) || (appState.customTabs || []).find(t => t.id === customId);
         if (cTab && cTab.ownerOnly && !isOwnerMode) {
           showToast('대표님 전용 메뉴입니다. 대표님 모드로 전환 후 이용해 주세요.', 'warn');
           toggleAuthMode();
@@ -1378,28 +1358,10 @@
       const target = document.getElementById('tab-' + tab);
       if (target) target.classList.remove('hidden');
 
-      document.querySelectorAll('#desktop-nav .nav-btn').forEach(btn => {
-        const active = tab !== 'custom' && btn.dataset.tab === tab;
-        btn.className = active
-          ? 'nav-btn w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-bold transition text-left bg-white text-[#1B365D] shadow'
-          : 'nav-btn w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10';
-      });
+      renderCustomNavMenu();
 
-      document.querySelectorAll('.custom-nav-btn').forEach(btn => {
-        const active = tab === 'custom' && btn.dataset.customId === currentCustomTabId;
-        btn.className = active
-          ? 'custom-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition text-left bg-white text-[#1B365D] shadow'
-          : 'custom-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10';
-      });
-
-      const subTitles = appState.tabLabels || DEFAULT_DATA.tabLabels;
-      if (tab === 'custom') {
-        const cTab = (appState.customTabs || []).find(t => t.id === currentCustomTabId);
-        document.getElementById('mobile-subtitle').textContent = cTab ? cTab.label : '추가 업무';
-        renderCustomTabView();
-      } else {
-        document.getElementById('mobile-subtitle').textContent = subTitles[tab] || '';
-      }
+      const navItem = (appState.navItems || []).find(x => x.id === (tab === 'custom' ? currentCustomTabId : tab));
+      document.getElementById('mobile-subtitle').textContent = navItem ? navItem.label : '';
 
       if (tab === 'schedule') renderScheduleMain();
       if (tab === 'quotes') { renderCalcMaterialDropdown(); renderQuoteList(); }
@@ -1407,6 +1369,7 @@
       if (tab === 'clients') renderClientDBTable();
       if (tab === 'statement') { populateStatementClients(); renderStatement(); }
       if (tab === 'ledger') { renderOwnerSalesKpis(); renderSalesTable(); }
+      if (tab === 'custom') renderCustomTabView();
     }
 
     // =========================================================================
@@ -1440,6 +1403,69 @@
 
       renderCalendarGrid();
       renderScheduleList();
+      renderQuickMemos();
+    }
+
+    function renderQuickMemos() {
+      const box = document.getElementById('quick-memo-list');
+      const cntEl = document.getElementById('quick-memo-count');
+      if (!box) return;
+      const list = appState.quickMemos || [];
+      if (cntEl) cntEl.textContent = `${list.filter(m => !m.done).length}건 미완료 / 총 ${list.length}건`;
+
+      if (list.length === 0) {
+        box.innerHTML = `<div class="py-4 text-center text-[11px] text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">등록된 메모가 없습니다.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(m => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${m.done ? 'bg-slate-50 border-slate-200 opacity-65' : 'bg-amber-50/70 border-amber-200'}">
+          <label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" ${m.done ? 'checked' : ''} onchange="toggleQuickMemo('${m.id}')" class="rounded shrink-0" />
+            <span class="text-xs font-medium truncate ${m.done ? 'line-through text-slate-400' : 'text-slate-800'}">${m.text}</span>
+          </label>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-[10px] font-mono text-slate-400">${m.createdAt || ''}</span>
+            <button type="button" onclick="deleteQuickMemo('${m.id}')" class="text-[11px] text-slate-400 hover:text-rose-600 font-bold">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addQuickMemo() {
+      const inp = document.getElementById('quick-memo-input');
+      if (!inp) return;
+      const text = inp.value.trim();
+      if (!text) { showToast('메모 내용을 입력해 주세요.', 'warn'); return; }
+      if (!appState.quickMemos) appState.quickMemos = [];
+      appState.quickMemos.unshift({
+        id: 'qm_' + Date.now(),
+        text,
+        detail: '',
+        done: false,
+        createdAt: getTodayMMDD()
+      });
+      inp.value = '';
+      saveState();
+      renderQuickMemos();
+      if (currentTab === 'custom') renderCustomTabView();
+      showToast('메모가 저장되었습니다. (메모 탭과 실시간 연동)');
+    }
+
+    function toggleQuickMemo(id) {
+      const item = (appState.quickMemos || []).find(m => m.id === id);
+      if (!item) return;
+      item.done = !item.done;
+      saveState();
+      renderQuickMemos();
+      if (currentTab === 'custom') renderCustomTabView();
+    }
+
+    function deleteQuickMemo(id) {
+      appState.quickMemos = (appState.quickMemos || []).filter(m => m.id !== id);
+      saveState();
+      renderQuickMemos();
+      if (currentTab === 'custom') renderCustomTabView();
     }
 
     function applyScheduleFilter(mode, shouldScroll) {
@@ -2339,7 +2365,10 @@
           <div onclick="selectedProjectId='${p.id}'; renderProjectList(); renderProjectDetail();" class="p-3.5 rounded-2xl border cursor-pointer transition ${active ? 'bg-[#1B365D] text-white border-[#1B365D] shadow-md' : 'bg-white text-slate-800 border-slate-200 hover:border-[#1B365D]'}">
             <div class="flex items-center justify-between text-[11px] ${active ? 'text-blue-200' : 'text-slate-400'}">
               <span>${p.updatedAt}</span>
-              <span class="px-2 py-0.5 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'} font-bold">사진 ${totalPhotos}장</span>
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'} font-bold">사진 ${totalPhotos}장</span>
+                <button type="button" onclick="event.stopPropagation(); deleteProjectFolder('${p.id}')" class="px-1.5 py-0.5 rounded text-[11px] font-bold transition ${active ? 'bg-rose-500/80 hover:bg-rose-500 text-white' : 'bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600'}" title="현장 폴더 삭제">🗑️</button>
+              </div>
             </div>
             <div class="font-bold text-sm mt-1">${p.clientName}</div>
             <div class="text-xs mt-0.5 ${active ? 'text-blue-100' : 'text-slate-600'}">${p.title}</div>
@@ -2371,36 +2400,39 @@
             <h3 class="text-lg font-black text-slate-900">${prj.title}</h3>
             <p class="text-xs text-slate-500 mt-0.5">사양/규격: ${prj.spec || '-'}</p>
           </div>
-          <label class="navy-bg hover:opacity-95 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer shadow-sm flex items-center gap-1.5">
-            <span>📷</span><span>사진/시안 올리기</span>
-            <input type="file" accept="image/*" multiple onchange="handleProjectPhotoUpload(event, '${prj.id}', '${activePhotoCategory}')" class="hidden" />
-          </label>
+          <div class="flex items-center gap-2">
+            <label class="navy-bg hover:opacity-95 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer shadow-sm flex items-center gap-1.5">
+              <span>📷</span><span>사진/시안 올리기</span>
+              <input type="file" accept="image/*" multiple onchange="handleProjectPhotoUpload(event, '${prj.id}', '${activePhotoCategory}')" class="hidden" />
+            </label>
+            <button type="button" onclick="deleteProjectFolder('${prj.id}')" class="px-3 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">
+              🗑️ 폴더 삭제
+            </button>
+          </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1.5 rounded-xl">
-          ${categories.map(cat => `
-            <button onclick="activePhotoCategory='${cat.key}'; renderProjectDetail();" class="py-2 px-1.5 rounded-lg text-xs font-bold transition ${activePhotoCategory === cat.key ? 'bg-white text-[#1B365D] shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
-              ${cat.label} (${cat.count})
+        <div class="flex gap-2">
+          ${categories.map(c => `
+            <button onclick="activePhotoCategory='${c.key}'; renderProjectDetail();" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${activePhotoCategory === c.key ? 'navy-bg text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+              ${c.label} (${c.count})
             </button>
           `).join('')}
         </div>
 
         ${photos.length === 0 ? `
-          <div class="border-2 border-dashed border-slate-200 rounded-2xl py-12 text-center space-y-2">
-            <div class="text-3xl">🖼️</div>
-            <div class="text-sm font-semibold text-slate-600">등록된 이미지가 없습니다.</div>
-            <div class="text-xs text-slate-400">우측 상단 [사진/시안 올리기]를 눌러 휴대폰 촬영 사진이나 시안을 첨부하세요.</div>
+          <div class="py-12 text-center border-2 border-dashed border-slate-200 rounded-2xl text-xs text-slate-400">
+            이 분류에 등록된 사진이 없습니다. 우측 상단 <strong>[📷 사진/시안 올리기]</strong> 버튼으로 휴대폰/PC 이미지를 등록하세요.
           </div>
         ` : `
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             ${photos.map(ph => `
-              <div class="group rounded-xl border border-slate-200 overflow-hidden bg-slate-50 shadow-sm flex flex-col">
-                <div onclick="openLightbox('${ph.url}', '${ph.caption}')" class="aspect-[4/3] bg-slate-200 overflow-hidden cursor-zoom-in relative">
+              <div class="group rounded-xl border border-slate-200 overflow-hidden bg-slate-50 shadow-sm">
+                <div class="relative aspect-[4/3] bg-slate-200 overflow-hidden cursor-pointer" onclick="openLightbox('${ph.url}', '${ph.caption}')">
                   <img src="${ph.url}" alt="${ph.caption}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                 </div>
                 <div class="p-2.5 flex items-center justify-between gap-2 bg-white">
-                  <input type="text" value="${ph.caption}" onchange="updatePhotoCaption('${prj.id}', '${activePhotoCategory}', '${ph.id}', this.value)" class="text-xs font-medium text-slate-800 w-full bg-transparent border-b border-transparent focus:border-[#1B365D] focus:outline-none" />
-                  <button onclick="deleteProjectPhoto('${prj.id}', '${activePhotoCategory}', '${ph.id}')" class="text-slate-400 hover:text-rose-600 text-xs shrink-0">삭제</button>
+                  <span class="text-xs font-medium text-slate-700 truncate">${ph.caption}</span>
+                  <button onclick="deleteProjectPhoto('${prj.id}', '${activePhotoCategory}', '${ph.id}')" class="text-[11px] text-slate-400 hover:text-rose-600 shrink-0">삭제</button>
                 </div>
               </div>
             `).join('')}
@@ -2421,40 +2453,28 @@
           const img = new Image();
           img.onload = function() {
             const canvas = document.createElement('canvas');
-            const maxDim = 900;
-            let w = img.width;
-            let h = img.height;
-            if (w > maxDim || h > maxDim) {
-              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-              else { w = Math.round((w * maxDim) / h); h = maxDim; }
-            }
-            canvas.width = w;
-            canvas.height = h;
+            const maxW = 900;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
             const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
-            const compressedUrl = canvas.toDataURL('image/jpeg', 0.78);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-            prj.photos[category].push({
+            prj.photos[category].unshift({
               id: 'ph_' + Date.now() + Math.random().toString(36).slice(2, 6),
               caption: file.name.replace(/\.[^/.]+$/, ''),
-              url: compressedUrl
+              url: canvas.toDataURL('image/jpeg', 0.8)
             });
             prj.updatedAt = getTodayStr();
             saveState();
             renderProjectList();
             renderProjectDetail();
-            showToast('이미지가 현장 폴더에 업로드되었습니다.');
           };
           img.src = e.target.result;
         };
         reader.readAsDataURL(file);
       });
-    }
-
-    function updatePhotoCaption(projectId, category, photoId, newCaption) {
-      const prj = appState.projects.find(p => p.id === projectId);
-      const ph = prj?.photos[category]?.find(x => x.id === photoId);
-      if (ph) { ph.caption = newCaption; saveState(); }
+      showToast(`${files.length}장의 이미지가 업로드되었습니다.`);
     }
 
     function deleteProjectPhoto(projectId, category, photoId) {
@@ -2467,6 +2487,19 @@
       showToast('이미지가 삭제되었습니다.', 'warn');
     }
 
+    function deleteProjectFolder(projectId) {
+      const prj = appState.projects.find(p => p.id === projectId);
+      if (!prj) return;
+      appState.projects = appState.projects.filter(p => p.id !== projectId);
+      if (selectedProjectId === projectId) {
+        selectedProjectId = appState.projects[0]?.id || '';
+      }
+      saveState();
+      renderProjectList();
+      renderProjectDetail();
+      showToast(`'${prj.clientName}' 현장 폴더가 삭제되었습니다.`, 'warn');
+    }
+
     function openNewProjectModal() {
       renderClientDatalist();
       document.getElementById('prj-client').value = '';
@@ -2477,9 +2510,11 @@
 
     function createNewProject() {
       const clientName = document.getElementById('prj-client').value.trim();
-      const title = document.getElementById('prj-title').value.trim();
+      const rawTitle = document.getElementById('prj-title').value.trim();
       const spec = document.getElementById('prj-spec').value.trim();
-      if (!clientName || !title) { showToast('거래처명과 공사 건명을 입력해 주세요.', 'warn'); return; }
+      if (!clientName) { showToast('거래처명(업체명)을 입력해 주세요.', 'warn'); return; }
+
+      const title = rawTitle || `${clientName} 시안·시공 자료`;
 
       upsertClientDB(clientName, '');
       const newPrj = {
@@ -2501,28 +2536,45 @@
 
     function openLightbox(url, caption) {
       document.getElementById('lightbox-img').src = url;
-      document.getElementById('lightbox-caption').textContent = caption;
+      document.getElementById('lightbox-caption').textContent = caption || '';
       document.getElementById('lightbox-modal').classList.remove('hidden');
     }
 
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    }
+
     // =========================================================================
-    // 8. TAB 4: 거래처DB 관리
+    // 8. TAB 4: 거래처DB 목록 렌더링 · 등록 · 삭제
     // =========================================================================
     function renderClientDBTable() {
-      const kw = (document.getElementById('client-db-search').value || '').trim().toLowerCase();
-      const rows = appState.clients.filter(c =>
-        !kw || c.name.toLowerCase().includes(kw) || (c.phone || '').includes(kw) || (c.ceo || '').toLowerCase().includes(kw) || (c.address || '').toLowerCase().includes(kw)
+      const tbody = document.getElementById('client-db-tbody');
+      if (!tbody) return;
+      const kw = (document.getElementById('client-db-search')?.value || '').trim().toLowerCase();
+      const list = appState.clients.filter(c =>
+        !kw ||
+        (c.name || '').toLowerCase().includes(kw) ||
+        (c.ceo || '').toLowerCase().includes(kw) ||
+        (c.phone || '').toLowerCase().includes(kw) ||
+        (c.address || '').toLowerCase().includes(kw) ||
+        (c.bizNo || '').toLowerCase().includes(kw)
       );
 
-      document.getElementById('client-db-tbody').innerHTML = rows.map(c => `
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">등록된 거래처가 없습니다.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(c => `
         <tr class="hover:bg-slate-50">
           <td class="py-2.5 px-3 font-bold text-slate-900">${c.name}</td>
-          <td class="py-2.5 px-3 font-mono text-xs">${c.bizNo || '-'}</td>
-          <td class="py-2.5 px-3">${c.ceo || '-'}</td>
-          <td class="py-2.5 px-3"><a href="tel:${c.phone}" class="text-blue-700 font-semibold hover:underline">${c.phone || '-'}</a></td>
+          <td class="py-2.5 px-3 font-mono text-slate-600">${c.bizNo || '-'}</td>
+          <td class="py-2.5 px-3 text-slate-700">${c.ceo || '-'}</td>
+          <td class="py-2.5 px-3 text-slate-700">${c.phone || '-'}</td>
           <td class="py-2.5 px-3 text-slate-600">${c.address || '-'}</td>
           <td class="py-2.5 px-3 text-center">
-            <button onclick="deleteClient('${c.id}')" class="text-xs text-slate-400 hover:text-rose-600">삭제</button>
+            <button onclick="deleteClient('${c.id}')" class="text-slate-400 hover:text-rose-600 font-bold">삭제</button>
           </td>
         </tr>
       `).join('');
@@ -2540,200 +2592,196 @@
     function saveNewClient() {
       const name = document.getElementById('cli-name').value.trim();
       if (!name) { showToast('거래처명을 입력해 주세요.', 'warn'); return; }
-      appState.clients.push({
-        id: 'c_' + Date.now(),
-        name,
-        bizNo: document.getElementById('cli-bizNo').value.trim(),
-        ceo: document.getElementById('cli-ceo').value.trim(),
-        phone: document.getElementById('cli-phone').value.trim(),
-        address: document.getElementById('cli-address').value.trim()
-      });
-      appState.clients.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      const bizNo = document.getElementById('cli-bizNo').value.trim();
+      const ceo = document.getElementById('cli-ceo').value.trim();
+      const phone = document.getElementById('cli-phone').value.trim();
+      const address = document.getElementById('cli-address').value.trim();
+
+      const existing = appState.clients.find(c => c.name === name);
+      if (existing) {
+        existing.bizNo = bizNo || existing.bizNo;
+        existing.ceo = ceo || existing.ceo;
+        existing.phone = phone || existing.phone;
+        existing.address = address || existing.address;
+      } else {
+        appState.clients.push({ id: 'c_' + Date.now(), name, bizNo, ceo, phone, address });
+        appState.clients.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      }
       saveState();
-      closeModal('client-modal');
-      renderClientDBTable();
       renderClientDatalist();
-      showToast('새 거래처가 등록되었습니다.');
+      renderClientDBTable();
+      closeModal('client-modal');
+      showToast('거래처 정보가 저장되었습니다.');
     }
 
     function deleteClient(id) {
       appState.clients = appState.clients.filter(c => c.id !== id);
       saveState();
-      renderClientDBTable();
       renderClientDatalist();
+      renderClientDBTable();
       showToast('거래처가 삭제되었습니다.', 'warn');
     }
 
     // =========================================================================
-    // 9. TAB 5 & 6 (대표님 전용 🔒): 거래명세서 발행 & 매출DB/미수금
+    // 9. TAB 5: 거래명세서 발행 (대표님 전용)
     // =========================================================================
     function populateStatementClients() {
       const sel = document.getElementById('stmt-client');
+      if (!sel) return;
+      const names = Array.from(new Set([
+        ...appState.clients.map(c => c.name),
+        ...appState.sales.map(s => s.clientName)
+      ])).filter(Boolean);
       const prev = sel.value;
-      const names = [...new Set([
-        ...appState.sales.map(s => s.clientName),
-        ...appState.clients.map(c => c.name)
-      ])];
       sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
       if (prev && names.includes(prev)) sel.value = prev;
-      renderStmtMonthCheckboxes();
-    }
 
-    function renderStmtMonthCheckboxes() {
-      const box = document.getElementById('stmt-month-checkboxes');
-      let html = '';
-      for (let m = 1; m <= 12; m++) {
-        const checked = stmtSelectedMonths.includes(m);
-        html += `
-          <button onclick="toggleStmtMonth(${m})" class="py-1.5 rounded-lg text-xs font-bold border transition ${checked ? 'navy-bg text-white border-[#1B365D]' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">
-            ${m}월
-          </button>
-        `;
+      const cbBox = document.getElementById('stmt-month-checkboxes');
+      if (cbBox) {
+        cbBox.innerHTML = Array.from({ length: 12 }, (_, idx) => {
+          const m = idx + 1;
+          const active = stmtSelectedMonths.includes(m);
+          return `
+            <button type="button" onclick="toggleStmtMonth(${m})" class="py-1.5 rounded-lg text-xs font-bold border transition ${active ? 'navy-bg text-white border-[#1B365D]' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">
+              ${m}월
+            </button>
+          `;
+        }).join('');
       }
-      box.innerHTML = html;
     }
 
     function toggleStmtMonth(m) {
       if (stmtSelectedMonths.includes(m)) {
-        if (stmtSelectedMonths.length > 1) stmtSelectedMonths = stmtSelectedMonths.filter(x => x !== m);
+        stmtSelectedMonths = stmtSelectedMonths.filter(x => x !== m);
       } else {
         stmtSelectedMonths.push(m);
-        stmtSelectedMonths.sort((a, b) => a - b);
       }
-      renderStmtMonthCheckboxes();
+      populateStatementClients();
       renderStatement();
     }
 
-    function selectAllStmtMonths() {
-      stmtSelectedMonths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-      renderStmtMonthCheckboxes();
-      renderStatement();
-    }
-
-    function selectQuarterStmtMonths() {
-      stmtSelectedMonths = [10, 11, 12];
-      renderStmtMonthCheckboxes();
-      renderStatement();
-    }
-
-    function selectCurrentStmtMonth() {
-      stmtSelectedMonths = [1];
-      renderStmtMonthCheckboxes();
-      renderStatement();
-    }
+    function selectCurrentStmtMonth() { stmtSelectedMonths = [1]; populateStatementClients(); renderStatement(); }
+    function selectQuarterStmtMonths() { stmtSelectedMonths = [10, 11, 12]; populateStatementClients(); renderStatement(); }
+    function selectAllStmtMonths() { stmtSelectedMonths = [1,2,3,4,5,6,7,8,9,10,11,12]; populateStatementClients(); renderStatement(); }
 
     function renderStatement() {
-      const clientName = document.getElementById('stmt-client').value;
-      const year = document.getElementById('stmt-year').value;
-      const clientInfo = appState.clients.find(c => c.name === clientName);
+      const target = document.getElementById('statement-render-target');
+      if (!target) return;
+      const clientName = document.getElementById('stmt-client')?.value || '';
+      const year = document.getElementById('stmt-year')?.value || '2027';
+      const cli = appState.clients.find(c => c.name === clientName);
 
       const matched = appState.sales.filter(s => {
         if (s.clientName !== clientName) return false;
-        const [y, m] = s.date.split('-');
-        return y === year && stmtSelectedMonths.includes(Number(m));
+        if (!s.date || !s.date.startsWith(year + '-')) return false;
+        const m = Number(s.date.slice(5, 7));
+        return stmtSelectedMonths.includes(m);
       });
 
       const items = matched.map(s => ({
-        mmdd: s.date.slice(5).replace('-', '/'),
+        date: s.date,
+        mmdd: s.date ? s.date.slice(5).replace('-', '/') : '',
         name: s.item,
         spec: s.spec || '1식',
         qty: s.qty || 1,
-        price: s.price || s.supply
+        price: s.supply || s.price || 0
       }));
 
-      const hasTax = matched.some(s => (Number(s.tax) || 0) > 0);
-      const monthLabel = stmtSelectedMonths.length === 12
-        ? `${year}년 전체`
-        : `${year}년 ${stmtSelectedMonths.join(', ')}월`;
-
-      document.getElementById('statement-render-target').innerHTML = buildOfficialDocumentHtml({
+      target.innerHTML = buildOfficialDocumentHtml({
         docTitle: '거 래 명 세 서',
-        docDate: monthLabel,
-        clientName: clientName || '거래처 미선택',
-        clientPhone: clientInfo?.phone || '',
+        docDate: getTodayStr(),
+        clientName: clientName || '거래처 선택',
+        clientPhone: cli?.phone || '-',
         items,
-        vatEnabled: matched.length === 0 ? true : hasTax,
+        vatEnabled: true,
         showAccount: true
       });
     }
 
-    function renderOwnerSalesKpis() {
-      const janSupply = appState.sales.filter(s => s.date.startsWith('2027-01')).reduce((a, s) => a + (Number(s.supply) || 0), 0);
-      const totalSupply = appState.sales.reduce((a, s) => a + (Number(s.supply) || 0), 0);
-      const totalUnpaid = appState.sales.reduce((a, s) => a + Math.max(0, (Number(s.total) || 0) - (Number(s.paid) || 0)), 0);
-      const unissuedCnt = appState.sales.filter(s => s.proof !== '세금계산서 발행').length;
-
-      document.getElementById('owner-sales-kpis').innerHTML = `
-        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500">이번 달 매출 (VAT별도)</div>
-          <div class="mt-1 text-lg sm:text-xl font-black navy-text">${fmtNum(janSupply)}원</div>
-        </div>
-        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500">누적 전체 매출</div>
-          <div class="mt-1 text-lg sm:text-xl font-black text-slate-900">${fmtNum(totalSupply)}원</div>
-        </div>
-        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-rose-600">미수금 잔액</div>
-          <div class="mt-1 text-lg sm:text-xl font-black text-rose-600">${fmtNum(totalUnpaid)}원</div>
-        </div>
-        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-amber-600">계산서 미발행 건수</div>
-          <div class="mt-1 text-lg sm:text-xl font-black text-amber-600">${unissuedCnt}건</div>
-        </div>
-      `;
-    }
-
+    // =========================================================================
+    // 10. TAB 6: 매출DB · 미수금 장부 (대표님 전용)
+    // =========================================================================
     function setSalesFilter(f) {
       salesFilter = f;
       renderSalesTable();
     }
 
+    function renderOwnerSalesKpis() {
+      const box = document.getElementById('owner-sales-kpis');
+      if (!box) return;
+      const totalAmt = appState.sales.reduce((acc, s) => acc + (Number(s.total) || 0), 0);
+      const paidAmt = appState.sales.reduce((acc, s) => acc + (Number(s.paid) || 0), 0);
+      const unpaidAmt = Math.max(0, totalAmt - paidAmt);
+      const unissuedCnt = appState.sales.filter(s => s.proof !== '세금계산서 발행').length;
+
+      box.innerHTML = `
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">총 확정 매출액</div>
+          <div class="mt-1 text-lg sm:text-xl font-black text-[#1B365D]">${fmtNum(totalAmt)}원</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">총 입금 완료액</div>
+          <div class="mt-1 text-lg sm:text-xl font-black text-emerald-600">${fmtNum(paidAmt)}원</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">총 미수 잔액</div>
+          <div class="mt-1 text-lg sm:text-xl font-black text-rose-600">${fmtNum(unpaidAmt)}원</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-xs font-bold text-slate-500">계산서 미발행 건수</div>
+          <div class="mt-1 text-lg sm:text-xl font-black text-amber-600">${unissuedCnt}건</div>
+        </div>
+      `;
+    }
+
     function renderSalesTable() {
-      const kw = (document.getElementById('sales-search').value || '').trim().toLowerCase();
-      const rows = appState.sales.filter(s => {
+      const tbody = document.getElementById('sales-tbody');
+      if (!tbody) return;
+      const kw = (document.getElementById('sales-search')?.value || '').trim().toLowerCase();
+
+      const list = appState.sales.filter(s => {
         const balance = Math.max(0, (Number(s.total) || 0) - (Number(s.paid) || 0));
         if (salesFilter === '미수금' && balance <= 0) return false;
         if (salesFilter === '미발행' && s.proof === '세금계산서 발행') return false;
-        if (kw && !s.clientName.toLowerCase().includes(kw) && !s.item.toLowerCase().includes(kw) && !(s.estNo || '').toLowerCase().includes(kw)) return false;
-        return true;
+        return !kw ||
+          (s.clientName || '').toLowerCase().includes(kw) ||
+          (s.item || '').toLowerCase().includes(kw) ||
+          (s.estNo || '').toLowerCase().includes(kw);
       });
 
-      const tbody = document.getElementById('sales-tbody');
-      if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-xs text-slate-400">해당 조건의 매출 내역이 없습니다.</td></tr>`;
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-400">해당 조건의 매출 내역이 없습니다.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = rows.map(s => {
-        const balance = Math.max(0, (Number(s.total) || 0) - (Number(s.paid) || 0));
-        let statusText = '입금완료';
-        let statusCls = 'bg-emerald-100 text-emerald-800';
-        if (balance > 0 && (Number(s.paid) || 0) > 0) {
-          statusText = '선입금(잔금)';
-          statusCls = 'bg-amber-100 text-amber-800';
-        } else if (balance > 0) {
-          statusText = '미입금';
-          statusCls = 'bg-rose-100 text-rose-800';
-        }
+      tbody.innerHTML = list.map(s => {
+        const total = Number(s.total) || 0;
+        const paid = Number(s.paid) || 0;
+        const balance = Math.max(0, total - paid);
+        const isPaid = balance === 0;
 
         return `
           <tr class="hover:bg-slate-50">
-            <td class="py-2.5 px-3 font-mono text-xs">${s.date.slice(5).replace('-', '/')}</td>
+            <td class="py-2.5 px-3 font-mono text-slate-600">${s.date}</td>
             <td class="py-2.5 px-3 font-bold text-slate-900">${s.clientName}</td>
             <td class="py-2.5 px-3 text-slate-700">${s.item}</td>
-            <td class="py-2.5 px-3 text-right font-semibold">${fmtNum(s.total)}원</td>
+            <td class="py-2.5 px-3 text-right font-bold text-slate-900">${fmtNum(total)}</td>
             <td class="py-2.5 px-3 text-right">
-              <input type="number" value="${s.paid}" step="10000" onchange="updateSalePaid('${s.id}', this.value)" class="w-24 px-2 py-1 text-right border border-slate-200 rounded text-xs font-semibold" />
+              <input type="number" value="${paid}" step="10000" onchange="updateSalePaid('${s.id}', this.value)" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-right font-semibold" />
             </td>
-            <td class="py-2.5 px-3 text-right font-bold ${balance > 0 ? 'text-rose-600' : 'text-slate-400'}">${fmtNum(balance)}원</td>
+            <td class="py-2.5 px-3 text-right font-bold ${isPaid ? 'text-slate-400' : 'text-rose-600'}">${fmtNum(balance)}</td>
             <td class="py-2.5 px-3 text-center">
-              <button onclick="markSaleFullPaid('${s.id}')" class="px-2 py-0.5 rounded-full text-[11px] font-bold ${statusCls}">${statusText}</button>
+              ${isPaid
+                ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">완납</span>`
+                : `<button onclick="markSaleFullPaid('${s.id}')" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 font-bold text-[11px]">완납처리</button>`}
             </td>
-            <td class="py-2.5 px-3 text-center text-xs font-medium text-slate-700">${s.payType || '-'}</td>
+            <td class="py-2.5 px-3 text-center text-slate-600">${s.payType || '-'}</td>
             <td class="py-2.5 px-3 text-center">
-              <button onclick="toggleSaleProof('${s.id}')" class="px-2 py-0.5 rounded text-[11px] border ${s.proof === '세금계산서 발행' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-100 text-slate-600 border-slate-200'} font-medium">${s.proof}</button>
+              <button onclick="toggleSaleProof('${s.id}')" class="px-2 py-0.5 rounded border text-[11px] font-bold ${s.proof === '세금계산서 발행' ? 'border-blue-300 bg-blue-50 text-blue-800' : 'border-amber-300 bg-amber-50 text-amber-800'}">
+                ${s.proof === '세금계산서 발행' ? '발행완료' : '미발행'}
+              </button>
             </td>
-            <td class="py-2.5 px-3 text-center font-mono text-[11px] text-[#1B365D] font-bold">${s.estNo || '-'}</td>
+            <td class="py-2.5 px-3 text-center font-mono text-[11px] text-slate-500">${s.estNo || '-'}</td>
           </tr>
         `;
       }).join('');
@@ -2746,16 +2794,17 @@
       saveState();
       renderOwnerSalesKpis();
       renderSalesTable();
-      showToast('입금액 및 잔금이 업데이트되었습니다.');
+      showToast('입금액이 반영되었습니다.');
     }
 
     function markSaleFullPaid(id) {
       const s = appState.sales.find(x => x.id === id);
       if (!s) return;
-      s.paid = s.paid >= s.total ? 0 : s.total;
+      s.paid = Number(s.total) || 0;
       saveState();
       renderOwnerSalesKpis();
       renderSalesTable();
+      showToast('완납 처리되었습니다.');
     }
 
     function toggleSaleProof(id) {
@@ -2767,23 +2816,23 @@
       renderSalesTable();
     }
 
-    function closeModal(id) {
-      document.getElementById(id).classList.add('hidden');
-    }
+    // =========================================================================
+    // 11. 회사정보 · 왼쪽 메뉴 통합 순서(▲/▼) · 맞춤 메뉴 추가 관리
+    // =========================================================================
+    let tempUnifiedNavDraft = [];
 
     function applyCompanyAndTabLabelsToUI() {
       const co = appState.companyInfo || DEFAULT_DATA.companyInfo;
-      const labels = appState.tabLabels || DEFAULT_DATA.tabLabels;
 
-      const sideTitle = document.querySelector('aside h1');
-      if (sideTitle) sideTitle.textContent = co.companyName;
-      const sideLogo = document.querySelector('aside .w-9.h-9');
-      if (sideLogo) sideLogo.textContent = (co.companyName || '신').slice(0, 1);
+      const brandTitle = document.querySelector('aside h1');
+      if (brandTitle) brandTitle.textContent = co.companyName || '디자인신화';
+      const logoChar = document.querySelector('aside .w-9.h-9');
+      if (logoChar) logoChar.textContent = (co.companyName || '신').slice(0, 1);
 
-      const mobTitle = document.getElementById('mobile-brand-title');
-      if (mobTitle) mobTitle.textContent = co.companyName;
-      const mobLogo = document.getElementById('mobile-logo-char');
-      if (mobLogo) mobLogo.textContent = (co.companyName || '신').slice(0, 1);
+      const mBrand = document.getElementById('mobile-brand-title');
+      if (mBrand) mBrand.textContent = co.companyName || '디자인신화';
+      const mLogo = document.getElementById('mobile-logo-char');
+      if (mLogo) mLogo.textContent = (co.companyName || '신').slice(0, 1);
 
       const sideInfo = document.getElementById('sidebar-company-info');
       if (sideInfo) {
@@ -2793,81 +2842,101 @@
         `;
       }
 
-      Object.keys(labels).forEach(tabKey => {
-        const dBtn = document.querySelector(`#desktop-nav .nav-btn[data-tab="${tabKey}"]`);
-        if (dBtn) {
-          const spans = dBtn.querySelectorAll('span');
-          if (tabKey === 'statement' || tabKey === 'ledger') {
-            if (spans[2]) spans[2].textContent = labels[tabKey];
-          } else {
-            if (spans[1]) spans[1].textContent = labels[tabKey];
-          }
-        }
-        const mBtn = document.querySelector(`#mobile-nav .m-nav-btn[data-tab="${tabKey}"]`);
-        if (mBtn) {
-          const spans = mBtn.querySelectorAll('span');
-          if (spans[1]) {
-            const shortName = labels[tabKey].split('(')[0].trim().slice(0, 5);
-            spans[1].textContent = (tabKey === 'statement' || tabKey === 'ledger') ? shortName + '🔒' : shortName;
-          }
-        }
-      });
-
       renderCustomNavMenu();
     }
 
     function renderCustomNavMenu() {
-      const cTabs = appState.customTabs || [];
-      const sec = document.getElementById('custom-tabs-nav-section');
-      const list = document.getElementById('custom-tabs-nav-list');
-      if (!sec || !list) return;
+      const items = appState.navItems || DEFAULT_DATA.navItems;
+      const generalBox = document.getElementById('dynamic-sidebar-nav');
+      const ownerBox = document.getElementById('dynamic-owner-nav');
+      const customBox = document.getElementById('dynamic-custom-nav');
+      if (!generalBox || !ownerBox) return;
 
-      if (cTabs.length === 0) {
-        sec.classList.add('hidden');
-        list.innerHTML = '';
-        return;
+      const renderBtn = (item) => {
+        const isCustom = item.kind === 'custom';
+        const active = isCustom
+          ? (currentTab === 'custom' && currentCustomTabId === item.id)
+          : (currentTab === item.id);
+        const clickExpr = isCustom ? `switchTab('custom', '${item.id}')` : `switchTab('${item.id}')`;
+        const lockHtml = item.ownerOnly ? `<span class="lock-badge text-xs">${isOwnerMode ? '🔓' : '🔒'}</span>` : '';
+
+        return `
+          <button onclick="${clickExpr}" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm transition text-left ${active ? 'bg-white text-[#1B365D] font-bold shadow' : 'font-medium text-blue-100 hover:bg-white/10'}">
+            <span class="flex items-center gap-2.5 truncate"><span>${item.icon || '📌'}</span><span class="truncate">${item.label}</span></span>
+            ${lockHtml}
+          </button>
+        `;
+      };
+
+      generalBox.innerHTML = items.filter(i => i.kind !== 'custom' && !i.ownerOnly).map(renderBtn).join('');
+      ownerBox.innerHTML = items.filter(i => i.kind !== 'custom' && i.ownerOnly).map(renderBtn).join('');
+      if (customBox) {
+        const customItems = items.filter(i => i.kind === 'custom');
+        customBox.innerHTML = customItems.length > 0
+          ? customItems.map(renderBtn).join('')
+          : `<button type="button" onclick="openCompanySettingsModal()" class="w-full px-3.5 py-2 rounded-xl text-xs text-blue-200/70 hover:bg-white/10 text-left">+ 새 업무 메뉴 추가하기</button>`;
       }
 
-      sec.classList.remove('hidden');
-      list.innerHTML = cTabs.map(t => {
-        const active = currentTab === 'custom' && currentCustomTabId === t.id;
+      const mobileNav = document.getElementById('mobile-nav');
+      if (mobileNav) {
+        mobileNav.innerHTML = items.map(item => {
+          const isCustom = item.kind === 'custom';
+          const active = isCustom
+            ? (currentTab === 'custom' && currentCustomTabId === item.id)
+            : (currentTab === item.id);
+          const clickExpr = isCustom ? `switchTab('custom', '${item.id}')` : `switchTab('${item.id}')`;
+          const lockTag = item.ownerOnly ? (isOwnerMode ? '🔓' : '🔒') : '';
+          return `
+            <button onclick="${clickExpr}" class="flex-1 min-w-[60px] flex flex-col items-center justify-center py-0.5 text-[10px] ${active ? 'font-bold text-[#1B365D]' : 'font-medium text-slate-500'}">
+              <span class="text-base">${item.icon || '📌'}</span>
+              <span class="truncate max-w-[64px]">${item.label}${lockTag}</span>
+            </button>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderSettingsCustomTabsList() {
+      const box = document.getElementById('cfg-unified-tabs-list');
+      if (!box) return;
+      box.innerHTML = tempUnifiedNavDraft.map((t, idx) => {
+        const isBuiltin = t.kind === 'builtin';
+        const groupLabel = isBuiltin ? (t.ownerOnly ? '대표전용' : '기본메뉴') : '추가메뉴';
         return `
-          <button onclick="switchTab('custom', '${t.id}')" data-custom-id="${t.id}" class="${active ? 'custom-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition text-left bg-white text-[#1B365D] shadow' : 'custom-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10'}">
-            <span class="flex items-center gap-2.5 truncate"><span>${t.icon || '📌'}</span><span class="truncate">${t.label}</span></span>
-            ${t.ownerOnly ? `<span class="text-xs">${isOwnerMode ? '🔓' : '🔒'}</span>` : ''}
-          </button>
+          <div class="grid grid-cols-12 gap-1 items-center bg-white p-1.5 rounded-lg border border-amber-200">
+            <div class="col-span-2 flex items-center justify-center gap-0.5">
+              <button type="button" onclick="moveUnifiedNavRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-[10px] font-bold">▲</button>
+              <button type="button" onclick="moveUnifiedNavRow(${idx}, 1)" ${idx === tempUnifiedNavDraft.length - 1 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-[10px] font-bold">▼</button>
+            </div>
+            <input type="text" value="${t.icon || '📌'}" maxlength="2" onchange="tempUnifiedNavDraft[${idx}].icon=this.value" class="col-span-1 px-1 py-1 border border-slate-300 rounded text-center bg-slate-50" />
+            <input type="text" value="${t.label}" onchange="tempUnifiedNavDraft[${idx}].label=this.value" placeholder="메뉴 이름" class="col-span-5 px-2 py-1 border border-slate-300 rounded font-bold" />
+            <span class="col-span-2 text-center text-[10px] font-bold px-1 py-0.5 rounded ${isBuiltin ? (t.ownerOnly ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-[#1B365D]') : 'bg-emerald-50 text-emerald-700'}">${groupLabel}</span>
+            <div class="col-span-2 flex items-center justify-end gap-1">
+              ${!isBuiltin ? `
+                <label class="flex items-center gap-0.5 text-[10px] text-slate-600 cursor-pointer" title="대표님 PIN 잠금">
+                  <input type="checkbox" ${t.ownerOnly ? 'checked' : ''} onchange="tempUnifiedNavDraft[${idx}].ownerOnly=this.checked" />🔒
+                </label>
+                <button type="button" onclick="removeCustomTabRowInSettings(${idx})" class="text-rose-500 font-bold px-1">✕</button>
+              ` : `<span class="text-[10px] text-slate-400 pr-1">고정</span>`}
+            </div>
+          </div>
         `;
       }).join('');
     }
 
-    let tempCustomTabsDraft = [];
-
-    function renderSettingsCustomTabsList() {
-      const box = document.getElementById('cfg-custom-tabs-list');
-      if (!box) return;
-      if (tempCustomTabsDraft.length === 0) {
-        box.innerHTML = `<div class="text-[11px] text-slate-500 text-center py-2">아직 추가된 새 탭이 없습니다. 우측 상단 [+ 새 탭 추가]를 눌러보세요.</div>`;
-        return;
-      }
-      box.innerHTML = tempCustomTabsDraft.map((t, idx) => `
-        <div class="grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-lg border border-amber-200">
-          <input type="text" value="${t.icon || '📌'}" maxlength="2" onchange="tempCustomTabsDraft[${idx}].icon=this.value" class="col-span-2 px-1.5 py-1 border border-slate-300 rounded text-center" title="아이콘" />
-          <input type="text" value="${t.label}" onchange="tempCustomTabsDraft[${idx}].label=this.value" placeholder="메뉴 이름" class="col-span-5 px-2 py-1 border border-slate-300 rounded font-bold" />
-          <label class="col-span-3 flex items-center gap-1 text-[11px] text-slate-700 cursor-pointer">
-            <input type="checkbox" ${t.ownerOnly ? 'checked' : ''} onchange="tempCustomTabsDraft[${idx}].ownerOnly=this.checked" />
-            <span>대표전용🔒</span>
-          </label>
-          <div class="col-span-2 flex justify-end gap-1">
-            <button onclick="moveCustomTabDraft(${idx}, -1)" class="px-1 text-slate-500 hover:text-slate-900" title="위로">▲</button>
-            <button onclick="removeCustomTabDraft(${idx})" class="px-1 text-rose-500 font-bold" title="삭제">✕</button>
-          </div>
-        </div>
-      `).join('');
+    function moveUnifiedNavRow(idx, delta) {
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= tempUnifiedNavDraft.length) return;
+      const temp = tempUnifiedNavDraft[idx];
+      tempUnifiedNavDraft[idx] = tempUnifiedNavDraft[targetIdx];
+      tempUnifiedNavDraft[targetIdx] = temp;
+      renderSettingsCustomTabsList();
     }
 
     function addCustomTabRowInSettings() {
-      tempCustomTabsDraft.push({
-        id: 'ctab_' + Date.now() + Math.random().toString(36).slice(2, 5),
+      tempUnifiedNavDraft.push({
+        id: 'ctab_' + Date.now(),
+        kind: 'custom',
         icon: '📌',
         label: '새 업무 메뉴',
         ownerOnly: false
@@ -2875,27 +2944,47 @@
       renderSettingsCustomTabsList();
     }
 
-    function moveCustomTabDraft(idx, dir) {
-      const target = idx + dir;
-      if (target < 0 || target >= tempCustomTabsDraft.length) return;
-      const tmp = tempCustomTabsDraft[idx];
-      tempCustomTabsDraft[idx] = tempCustomTabsDraft[target];
-      tempCustomTabsDraft[target] = tmp;
+    function removeCustomTabRowInSettings(idx) {
+      tempUnifiedNavDraft.splice(idx, 1);
       renderSettingsCustomTabsList();
     }
 
-    function removeCustomTabDraft(idx) {
-      tempCustomTabsDraft.splice(idx, 1);
-      renderSettingsCustomTabsList();
+    function isLinkedMainMemoTab(cTab) {
+      return cTab && (cTab.id === 'memo_main' || cTab.label === '메모');
     }
 
     function renderCustomTabView() {
-      const cTab = (appState.customTabs || []).find(t => t.id === currentCustomTabId);
+      const cTab = (appState.navItems || []).find(t => t.id === currentCustomTabId) || (appState.customTabs || []).find(t => t.id === currentCustomTabId);
       if (!cTab) { switchTab('schedule'); return; }
-      document.getElementById('custom-tab-view-title').textContent = `${cTab.icon || '📌'} ${cTab.label}`;
+      const linkedMemo = isLinkedMainMemoTab(cTab);
+      document.getElementById('custom-tab-view-title').textContent = linkedMemo
+        ? `${cTab.icon || '📌'} ${cTab.label} (메인 화면 빠른 메모와 실시간 연동)`
+        : `${cTab.icon || '📌'} ${cTab.label}`;
+
+      const box = document.getElementById('custom-tab-entries-list');
+      if (linkedMemo) {
+        const memos = appState.quickMemos || [];
+        if (memos.length === 0) {
+          box.innerHTML = `<div class="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">등록된 메모가 없습니다. 위 입력칸이나 메인 화면에서 메모를 추가해 보세요.</div>`;
+          return;
+        }
+        box.innerHTML = memos.map(item => `
+          <div class="p-3 rounded-xl border flex items-center justify-between gap-3 ${item.done ? 'bg-slate-50 border-slate-200 opacity-65' : 'bg-amber-50/50 border-amber-200'}">
+            <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+              <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleQuickMemo('${item.id}')" class="mt-1 rounded" />
+              <div>
+                <div class="text-sm font-bold ${item.done ? 'line-through text-slate-400' : 'text-slate-900'}">${item.text}</div>
+                ${item.detail ? `<div class="text-xs text-slate-600 mt-0.5">${item.detail}</div>` : ''}
+                <div class="text-[10px] text-slate-400 mt-0.5">${item.createdAt || ''} · 메인화면 연동</div>
+              </div>
+            </label>
+            <button onclick="deleteQuickMemo('${item.id}')" class="text-xs text-slate-400 hover:text-rose-600 shrink-0 font-bold">삭제</button>
+          </div>
+        `).join('');
+        return;
+      }
 
       const entries = (appState.customTabEntries && appState.customTabEntries[cTab.id]) || [];
-      const box = document.getElementById('custom-tab-entries-list');
       if (entries.length === 0) {
         box.innerHTML = `<div class="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">등록된 항목이 없습니다. 위 입력칸에 내용을 적고 [+ 등록]을 눌러보세요.</div>`;
         return;
@@ -2918,11 +3007,30 @@
 
     function addCustomTabEntry() {
       if (!currentCustomTabId) return;
+      const cTab = (appState.navItems || []).find(t => t.id === currentCustomTabId) || (appState.customTabs || []).find(t => t.id === currentCustomTabId);
       const titleEl = document.getElementById('custom-entry-title');
       const detailEl = document.getElementById('custom-entry-detail');
       const title = titleEl.value.trim();
       const detail = detailEl.value.trim();
       if (!title) { showToast('항목명을 입력해 주세요.', 'warn'); return; }
+
+      if (isLinkedMainMemoTab(cTab)) {
+        if (!appState.quickMemos) appState.quickMemos = [];
+        appState.quickMemos.unshift({
+          id: 'qm_' + Date.now(),
+          text: detail ? `${title} - ${detail}` : title,
+          detail: '',
+          done: false,
+          createdAt: getTodayMMDD()
+        });
+        titleEl.value = '';
+        detailEl.value = '';
+        saveState();
+        renderCustomTabView();
+        renderQuickMemos();
+        showToast('메모가 등록되었습니다. (메인 화면에도 반영됨)');
+        return;
+      }
 
       if (!appState.customTabEntries) appState.customTabEntries = {};
       if (!appState.customTabEntries[currentCustomTabId]) appState.customTabEntries[currentCustomTabId] = [];
@@ -2956,7 +3064,6 @@
 
     function openCompanySettingsModal() {
       const co = appState.companyInfo || DEFAULT_DATA.companyInfo;
-      const labels = appState.tabLabels || DEFAULT_DATA.tabLabels;
 
       document.getElementById('cfg-companyName').value = co.companyName;
       document.getElementById('cfg-bizNo').value = co.bizNo;
@@ -2967,14 +3074,7 @@
       document.getElementById('cfg-bizItem').value = co.bizItem;
       document.getElementById('cfg-bankAccount').value = co.bankAccount;
 
-      document.getElementById('cfg-tab-schedule').value = labels.schedule;
-      document.getElementById('cfg-tab-quotes').value = labels.quotes;
-      document.getElementById('cfg-tab-gallery').value = labels.gallery;
-      document.getElementById('cfg-tab-clients').value = labels.clients;
-      document.getElementById('cfg-tab-statement').value = labels.statement;
-      document.getElementById('cfg-tab-ledger').value = labels.ledger;
-
-      tempCustomTabsDraft = JSON.parse(JSON.stringify(appState.customTabs || []));
+      tempUnifiedNavDraft = JSON.parse(JSON.stringify(appState.navItems || DEFAULT_DATA.navItems));
       renderSettingsCustomTabsList();
 
       document.getElementById('cfg-scheduleTypes').value = (appState.scheduleTypes || DEFAULT_DATA.scheduleTypes).join(', ');
@@ -2999,18 +3099,15 @@
       if (newPin) appState.ownerPin = newPin;
       appState.googleSheetUrl = document.getElementById('cfg-googleSheetUrl').value.trim();
 
-      appState.tabLabels = {
-        schedule: document.getElementById('cfg-tab-schedule').value.trim() || '작업 일정표 (메인)',
-        quotes: document.getElementById('cfg-tab-quotes').value.trim() || '자동 견적서 작성',
-        gallery: document.getElementById('cfg-tab-gallery').value.trim() || '업체별 시안·시공사진',
-        clients: document.getElementById('cfg-tab-clients').value.trim() || '거래처DB 목록',
-        statement: document.getElementById('cfg-tab-statement').value.trim() || '거래명세서 발행',
-        ledger: document.getElementById('cfg-tab-ledger').value.trim() || '매출DB · 미수금'
-      };
-
-      appState.customTabs = tempCustomTabsDraft
+      appState.navItems = tempUnifiedNavDraft
         .filter(t => (t.label || '').trim() !== '')
         .map(t => ({ ...t, icon: (t.icon || '📌').trim(), label: t.label.trim() }));
+
+      appState.customTabs = appState.navItems.filter(t => t.kind === 'custom');
+
+      appState.navItems.filter(t => t.kind === 'builtin').forEach(b => {
+        appState.tabLabels[b.id] = b.label;
+      });
 
       const parsedTypes = document.getElementById('cfg-scheduleTypes').value
         .split(',').map(s => s.trim()).filter(Boolean);
@@ -3025,7 +3122,7 @@
       if (currentTab === 'statement') renderStatement();
       if (currentTab === 'custom') renderCustomTabView();
       closeModal('company-settings-modal');
-      showToast('회사정보 및 일정 항목 설정이 저장되었습니다!');
+      showToast('메뉴 순서·항목 및 회사 설정이 저장되었습니다!');
     }
 
     function exportBackupJson() {

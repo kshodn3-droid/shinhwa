@@ -1,0 +1,38 @@
+function doGet(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('데이터JSON') || ss.insertSheet('데이터JSON');
+  const raw = sheet.getRange('A1').getValue();
+  return ContentService.createTextOutput(raw || '{}')
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('데이터JSON') || ss.insertSheet('데이터JSON');
+  const body = e.postData.contents;
+  sheet.getRange('A1').setValue(body);
+  sheet.getRange('A2').setValue('최종동기화: ' + new Date());
+
+  // 대표님이 시트에서도 바로 표로 볼 수 있게 각 탭에 자동 정리
+  try {
+    const data = JSON.parse(body);
+    syncTable(ss, '일정표', ['날짜', '시간', '유형', '거래처', '작업내용', '담당자', '상태'],
+      (data.schedules || []).map(s => [s.date, s.time, s.type, s.clientName, s.memo, s.assignee, s.status]));
+    syncTable(ss, '견적서', ['견적번호', '일자', '거래처', '연락처', '결제조건', '상태'],
+      (data.quotes || []).map(q => [q.estNo, q.date, q.clientName, q.clientPhone, q.payType, q.status]));
+    syncTable(ss, '매출DB', ['일자', '거래처', '품목', '공급가', '부가세', '합계', '입금액', '결제조건', '견적번호'],
+      (data.sales || []).map(s => [s.date, s.clientName, s.item, s.supply, s.tax, s.total, s.paid, s.payType, s.estNo]));
+    syncTable(ss, '거래처DB', ['거래처명', '사업자번호', '대표자', '연락처', '주소'],
+      (data.clients || []).map(c => [c.name, c.bizNo, c.ceo, c.phone, c.address]));
+  } catch (err) {}
+
+  return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function syncTable(ss, name, headers, rows) {
+  const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  sh.clearContents();
+  sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+  if (rows.length > 0) sh.getRange(2, 1, rows.length, headers.length).setValues(rows);
+}

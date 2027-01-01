@@ -1,38 +1,3028 @@
-function doGet(e) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName('데이터JSON') || ss.insertSheet('데이터JSON');
-  const raw = sheet.getRange('A1').getValue();
-  return ContentService.createTextOutput(raw || '{}')
-    .setMimeType(ContentService.MimeType.JSON);
-}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>디자인신화 통합 업무 인트라넷 (일정·자동견적·명세서·시안관리)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; box-sizing: border-box; }
+    body { background-color: #f1f5f9; color: #0f172a; margin: 0; padding: 0; }
+    .navy-bg { background-color: #1B365D; }
+    .navy-text { color: #1B365D; }
+    .navy-border { border-color: #1B365D; }
 
-function doPost(e) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName('데이터JSON') || ss.insertSheet('데이터JSON');
-  const body = e.postData.contents;
-  sheet.getRange('A1').setValue(body);
-  sheet.getRange('A2').setValue('최종동기화: ' + new Date());
+    /* 공식 문서 출력용 스타일 */
+    .doc-paper {
+      background: #ffffff;
+      color: #111827;
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 26px 30px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+    .doc-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .doc-table th, .doc-table td { border: 1px solid #1B365D; padding: 5px 6px; }
+    .doc-table th { background-color: #1B365D; color: #ffffff; font-weight: 600; text-align: center; }
+    .supplier-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .supplier-table th, .supplier-table td { border: 1px solid #1B365D; padding: 3px 6px; }
+    .supplier-table th { background-color: #e8eef5; color: #1B365D; font-weight: 700; text-align: center; }
 
-  // 대표님이 시트에서도 바로 표로 볼 수 있게 각 탭에 자동 정리
-  try {
-    const data = JSON.parse(body);
-    syncTable(ss, '일정표', ['날짜', '시간', '유형', '거래처', '작업내용', '담당자', '상태'],
-      (data.schedules || []).map(s => [s.date, s.time, s.type, s.clientName, s.memo, s.assignee, s.status]));
-    syncTable(ss, '견적서', ['견적번호', '일자', '거래처', '연락처', '결제조건', '상태'],
-      (data.quotes || []).map(q => [q.estNo, q.date, q.clientName, q.clientPhone, q.payType, q.status]));
-    syncTable(ss, '매출DB', ['일자', '거래처', '품목', '공급가', '부가세', '합계', '입금액', '결제조건', '견적번호'],
-      (data.sales || []).map(s => [s.date, s.clientName, s.item, s.supply, s.tax, s.total, s.paid, s.payType, s.estNo]));
-    syncTable(ss, '거래처DB', ['거래처명', '사업자번호', '대표자', '연락처', '주소'],
-      (data.clients || []).map(c => [c.name, c.bizNo, c.ceo, c.phone, c.address]));
-  } catch (err) {}
+    /* 붉은 직인 도장 그래픽 */
+    .official-stamp {
+      width: 46px;
+      height: 46px;
+      border: 2.5px solid #dc2626;
+      border-radius: 50%;
+      color: #dc2626;
+      font-weight: 900;
+      font-size: 10px;
+      line-height: 1.1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(-6deg);
+      background: rgba(255, 255, 255, 0.78);
+      user-select: none;
+      pointer-events: none;
+    }
 
-  return ContentService.createTextOutput(JSON.stringify({ ok: true }))
-    .setMimeType(ContentService.MimeType.JSON);
-}
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 10mm !important;
+      }
+      .no-print { display: none !important; }
+    }
 
-function syncTable(ss, name, headers, rows) {
-  const sh = ss.getSheetByName(name) || ss.insertSheet(name);
-  sh.clearContents();
-  sh.getRange(1, 1, 1, headers.length).setValues([headers]);
-  if (rows.length > 0) sh.getRange(2, 1, rows.length, headers.length).setValues(rows);
-}
+    @keyframes highlightPulse {
+      0% { box-shadow: 0 0 0 0 rgba(27, 54, 93, 0.45); border-color: #1B365D; }
+      50% { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0.15); border-color: #2563eb; }
+      100% { box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); border-color: #e2e8f0; }
+    }
+    .pulse-target {
+      animation: highlightPulse 1.1s ease-out;
+    }
+
+    @keyframes slideDownFade {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .day-panel-enter {
+      animation: slideDownFade 0.25s ease-out forwards;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="pb-20 md:pb-0">
+
+  <!-- 토스트 알림 -->
+  <div id="toast-box" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 데스크탑 사이드바 -->
+  <aside class="hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-0 navy-bg text-white z-30 shadow-xl">
+    <div class="p-5 border-b border-white/15">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-white text-[#1B365D] font-black flex items-center justify-center text-lg shadow">신</div>
+        <div>
+          <h1 class="font-bold text-base tracking-tight">디자인신화</h1>
+          <p class="text-[11px] text-blue-200">통합 업무 인트라넷 v3.0</p>
+        </div>
+      </div>
+
+      <!-- 권한 모드 전환 배지 (직원 모드 / 대표님 PIN 잠금 모드) -->
+      <div class="mt-3">
+        <button onclick="toggleAuthMode()" id="desktop-auth-btn" class="w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-between transition bg-slate-800/80 hover:bg-slate-800 text-amber-300 border border-amber-400/30">
+          <span id="desktop-auth-label">🔒 직원 모드 (매출DB 잠금)</span>
+          <span class="underline text-[11px]">대표 전환</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="flex-1 p-3 space-y-1.5" id="desktop-nav">
+      <button onclick="switchTab('schedule')" data-tab="schedule" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-bold transition text-left bg-white text-[#1B365D] shadow">
+        <span>📅</span><span>작업 일정표 (메인)</span>
+      </button>
+      <button onclick="switchTab('quotes')" data-tab="quotes" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10">
+        <span>📝</span><span>자동 견적서 작성</span>
+      </button>
+      <button onclick="switchTab('gallery')" data-tab="gallery" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10">
+        <span>📸</span><span>업체별 시안·시공사진</span>
+      </button>
+      <button onclick="switchTab('clients')" data-tab="clients" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10">
+        <span>🏢</span><span>거래처DB 목록</span>
+      </button>
+
+      <!-- 대표님 전용 잠금 영역 -->
+      <div class="pt-3 mt-3 border-t border-white/15">
+        <div class="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-300 flex items-center justify-between">
+          <span>대표님 전용 (매출·정산)</span>
+          <span id="nav-lock-icon">🔒</span>
+        </div>
+        <button onclick="switchTab('statement')" data-tab="statement" class="nav-btn owner-only-nav w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-left text-blue-200/70 hover:bg-white/10">
+          <span class="flex items-center gap-3"><span>🧾</span><span>거래명세서 발행</span></span>
+          <span class="lock-badge text-xs">🔒</span>
+        </button>
+        <button onclick="switchTab('ledger')" data-tab="ledger" class="nav-btn owner-only-nav w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-left text-blue-200/70 hover:bg-white/10">
+          <span class="flex items-center gap-3"><span>💼</span><span>매출DB · 미수금</span></span>
+          <span class="lock-badge text-xs">🔒</span>
+        </button>
+      </div>
+
+      <!-- 대표님 직접 추가한 사용자 맞춤 메뉴 영역 -->
+      <div id="custom-tabs-nav-section" class="hidden pt-3 mt-3 border-t border-white/15 space-y-1">
+        <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center justify-between">
+          <span>추가 업무 메뉴</span>
+          <button onclick="openCompanySettingsModal()" class="text-[10px] underline text-blue-200 hover:text-white">+ 편집</button>
+        </div>
+        <div id="custom-tabs-nav-list" class="space-y-1"></div>
+      </div>
+
+      <div class="text-[11px] text-blue-200 leading-relaxed pt-3" id="sidebar-company-info">
+        <div class="font-semibold text-white">대표 강세미 · 417-15-15247</div>
+        <div>전남 여수시 화산1길</div>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button onclick="openCompanySettingsModal()" class="py-1.5 px-2 rounded-lg bg-amber-400/90 hover:bg-amber-400 text-[11px] text-slate-950 font-bold transition">
+          🏢 회사·메뉴설정
+        </button>
+        <button onclick="openUnitPriceModal()" class="py-1.5 px-2 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] text-white font-semibold transition">
+          ⚙️ 단가표
+        </button>
+        <button onclick="openStampModal()" class="py-1.5 px-2 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] text-white font-semibold transition">
+          💮 직인설정
+        </button>
+        <button onclick="resetDemoData()" class="py-1.5 px-2 rounded-lg bg-white/10 hover:bg-red-500/80 text-[11px] text-blue-100 hover:text-white transition" title="초기화">
+          🔄 초기화
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 모바일 상단 헤더 -->
+  <header class="md:hidden sticky top-0 z-30 navy-bg text-white px-3.5 py-2.5 flex items-center justify-between shadow-md">
+    <div class="flex items-center gap-2">
+      <div class="w-7 h-7 rounded-md bg-white text-[#1B365D] font-black flex items-center justify-center text-sm" id="mobile-logo-char">신</div>
+      <div>
+        <div class="font-bold text-sm leading-tight" id="mobile-brand-title">디자인신화</div>
+        <div class="text-[10px] text-blue-200" id="mobile-subtitle">작업 일정표</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1">
+      <button onclick="openCompanySettingsModal()" class="text-[11px] bg-white/15 px-2 py-1.5 rounded-lg font-medium">🏢설정</button>
+      <button onclick="openStampModal()" class="text-[11px] bg-white/15 px-2 py-1.5 rounded-lg font-medium">💮직인</button>
+      <button onclick="toggleAuthMode()" id="mobile-auth-btn" class="text-[11px] bg-amber-500/90 text-slate-950 px-2 py-1.5 rounded-lg font-bold">
+        🔒 직원모드
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 래퍼 -->
+  <main class="md:pl-64 min-h-screen">
+    <div class="max-w-7xl mx-auto p-3 sm:p-5 lg:p-6">
+
+      <!-- =================================================================== -->
+      <!-- TAB 1: 메인 화면 - 작업 일정표 (KPI 모션 + 월간 캘린더 + 일별 상세) -->
+      <!-- =================================================================== -->
+      <section id="tab-schedule" class="tab-view space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-slate-900">📅 현장 · 작업 일정표</h2>
+            <p class="text-xs text-slate-500">상단 요약 카드를 누르거나 달력 날짜를 클릭하면 해당 일정이 바로 열립니다.</p>
+          </div>
+          <button onclick="openScheduleModal()" class="navy-bg hover:opacity-95 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm">
+            + 새 작업일정 등록
+          </button>
+        </div>
+
+        <!-- 상단 KPI 요약 카드 4종 -->
+        <div id="schedule-kpi-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- 월간 캘린더 -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <button onclick="changeCalendarMonth(-1)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">◀</button>
+                <h3 id="calendar-month-title" class="font-black text-base text-slate-900">2027년 1월</h3>
+                <button onclick="changeCalendarMonth(1)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">▶</button>
+              </div>
+              <button onclick="resetCalendarSelection()" class="text-xs font-bold text-[#1B365D] hover:underline">전체 일정 보기</button>
+            </div>
+            <div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-400 pb-1 border-b border-slate-100">
+              <span class="text-rose-500">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="text-blue-500">토</span>
+            </div>
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1"></div>
+          </div>
+
+          <!-- 선택 날짜 / 필터링된 일정 보드 -->
+          <div id="schedule-board-box" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3 transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div id="schedule-filter-subtitle" class="text-[11px] font-bold text-[#1B365D]">전체 작업 목록</div>
+                <h3 id="schedule-board-title" class="font-black text-base text-slate-900">등록된 전체 일정</h3>
+              </div>
+              <button onclick="openScheduleModal(selectedCalDate)" class="px-3 py-1.5 rounded-lg bg-blue-50 text-[#1B365D] hover:bg-blue-100 text-xs font-bold">
+                + 일정 추가
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="applyScheduleFilter('ALL', false)" data-sfilter="ALL" class="sch-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-[#1B365D] text-white">전체</button>
+              <button onclick="applyScheduleFilter('ACTIVE', false)" data-sfilter="ACTIVE" class="sch-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">진행중</button>
+              <button onclick="applyScheduleFilter('CRANE', false)" data-sfilter="CRANE" class="sch-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">크레인</button>
+              <button onclick="applyScheduleFilter('DONE', false)" data-sfilter="DONE" class="sch-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">시공완료</button>
+            </div>
+            <div id="schedule-list-container" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 2: 재질·사이즈 자동 견적 산출기 & 견적서 작성·확정 -->
+      <!-- =================================================================== -->
+      <section id="tab-quotes" class="tab-view hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-slate-900">📝 자동 견적서 작성 및 확정</h2>
+            <p class="text-xs text-slate-500">재질과 가로×세로(mm)를 입력하면 면적(㎡) 단가로 자동 계산됩니다.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="initNewQuote()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold">+ 새 견적서</button>
+            <button onclick="openCustomerDocModal()" class="px-3.5 py-2 rounded-xl border border-[#1B365D] navy-text bg-blue-50/60 hover:bg-blue-100 text-xs font-bold">🖼️ 고객용 견적서 / PNG</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- 좌측: 사이즈 자동계산기 + 견적 입력폼 -->
+          <div class="lg:col-span-8 space-y-4">
+            <!-- 재질·사이즈(mm) 자동 산출 박스 -->
+            <div class="bg-gradient-to-r from-[#1B365D] to-slate-800 text-white rounded-2xl p-4 shadow-md space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs sm:text-sm font-bold">📐 재질 · 사이즈(mm) 자동 견적 산출기</span>
+                <button onclick="openUnitPriceModal()" class="text-[11px] bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-lg font-semibold">⚙️ 단가표 수정</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
+                <div class="sm:col-span-5">
+                  <label class="block text-blue-200 mb-1">재질 / 품목 선택</label>
+                  <select id="calc-material" onchange="recalcSizeQuote()" class="w-full px-2.5 py-2 rounded-xl bg-white text-slate-900 font-bold"></select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-blue-200 mb-1">가로 (mm)</label>
+                  <input type="number" id="calc-width" value="3000" step="100" oninput="recalcSizeQuote()" class="w-full px-2.5 py-2 rounded-xl bg-white text-slate-900 font-bold text-right" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-blue-200 mb-1">세로 (mm)</label>
+                  <input type="number" id="calc-height" value="800" step="100" oninput="recalcSizeQuote()" class="w-full px-2.5 py-2 rounded-xl bg-white text-slate-900 font-bold text-right" />
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="block text-blue-200 mb-1">수량</label>
+                  <input type="number" id="calc-qty" value="1" min="1" oninput="recalcSizeQuote()" class="w-full px-2.5 py-2 rounded-xl bg-white text-slate-900 font-bold text-right" />
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/15">
+                <div class="text-xs">
+                  <span id="calc-area-info" class="text-blue-200">면적: 2.40 ㎡</span>
+                  <span id="calc-result-price" class="ml-3 text-sm sm:text-base font-black text-amber-300">예상 공급가: 132,000원</span>
+                </div>
+                <button onclick="addCalculatedItemToQuote()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-4 py-2 rounded-xl text-xs font-black shadow">
+                  + 품목에 자동추가
+                </button>
+              </div>
+            </div>
+
+            <!-- 견적서 기본 정보 & 품목 입력 -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <label class="block font-bold text-slate-500 mb-1">내부 견적번호</label>
+                  <input type="text" id="q-estNo" readonly class="w-full px-2.5 py-2 rounded-xl bg-slate-100 border border-slate-200 font-mono font-bold text-[#1B365D]" />
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-500 mb-1">견적일자</label>
+                  <input type="date" id="q-date" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" />
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-500 mb-1">거래처명 *</label>
+                  <input type="text" id="q-clientName" list="client-datalist" onchange="onQuoteClientChange()" placeholder="업체명 선택/입력" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold" />
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-500 mb-1">연락처</label>
+                  <input type="text" id="q-clientPhone" placeholder="010-0000-0000" class="w-full px-2.5 py-2 rounded-xl border border-slate-300" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">결제조건 (7종)</label>
+                  <select id="q-payType" onchange="onPayTypeChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                    <option value="세금계산서 발행">세금계산서 발행</option>
+                    <option value="선결제(카드)">선결제(카드)</option>
+                    <option value="선결제(현금)">선결제(현금)</option>
+                    <option value="할부(카드)">할부(카드)</option>
+                    <option value="할부(현금)">할부(현금)</option>
+                    <option value="현금결제">현금결제</option>
+                    <option value="현금결제(미발급)">현금결제(미발급 · 부가세 0원)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">희망 시공일 (확정 시 일정연동)</label>
+                  <input type="date" id="q-workDate" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">담당자 (직접 입력)</label>
+                  <input type="text" id="q-assignee" placeholder="담당자 이름 입력" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white" />
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-700">견적 품목 내역 (모바일 최적화 넓은 입력창)</span>
+                  <button onclick="addQuoteItemRow()" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">+ 빈 줄 추가</button>
+                </div>
+                <div id="quote-items-container" class="space-y-2.5"></div>
+              </div>
+
+              <div class="bg-[#f4f7fb] border border-[#1B365D]/30 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap gap-4 text-xs sm:text-sm">
+                  <span>공급가액: <strong id="q-sum-supply" class="text-slate-900">0원</strong></span>
+                  <span>부가세: <strong id="q-sum-tax" class="text-slate-900">0원</strong></span>
+                  <span>합계금액: <strong id="q-sum-total" class="text-base font-black navy-text">0원</strong></span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="saveQuoteOnly()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">💾 견적 저장</button>
+                  <button onclick="confirmQuoteToSales()" class="navy-bg hover:opacity-95 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow">✅ 견적 확정 (매출·일정 전송)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 우측: 저장된 견적서 목록 -->
+          <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <h3 class="font-black text-sm text-slate-900">📂 저장된 견적서 목록</h3>
+            <input type="text" id="quote-search-input" oninput="renderQuoteList()" placeholder="업체명, 견적번호, 품목 검색..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <div id="quote-saved-list" class="space-y-2 max-h-[560px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 3: 업체별 시안 · 현장 실측 · 시공완료 사진 아카이브 -->
+      <!-- =================================================================== -->
+      <section id="tab-gallery" class="tab-view hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-slate-900">📸 업체별 시안 · 현장 시공사진</h2>
+            <p class="text-xs text-slate-500">실측 사진, 일러스트 시안, 시공 완료 사진을 현장 폴더별로 보관합니다.</p>
+          </div>
+          <button onclick="openNewProjectModal()" class="navy-bg text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm">+ 새 현장 폴더</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-4 space-y-3">
+            <input type="text" id="project-search" oninput="renderProjectList()" placeholder="거래처명, 공사명 검색..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs" />
+            <div id="project-card-list" class="space-y-2.5"></div>
+          </div>
+          <div id="project-detail-panel" class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4"></div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 4: 거래처DB 목록 -->
+      <!-- =================================================================== -->
+      <section id="tab-clients" class="tab-view hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-slate-900">🏢 거래처DB 목록</h2>
+            <p class="text-xs text-slate-500">견적서 작성 및 일정 등록 시 거래처와 연락처가 자동 연동됩니다.</p>
+          </div>
+          <button onclick="openClientModal()" class="navy-bg text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold">+ 거래처 등록</button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <input type="text" id="client-db-search" oninput="renderClientDBTable()" placeholder="거래처명, 대표자, 연락처, 주소 검색..." class="w-full sm:w-80 px-3.5 py-2 rounded-xl border border-slate-300 text-xs" />
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="py-2.5 px-3">거래처명</th>
+                  <th class="py-2.5 px-3">사업자번호</th>
+                  <th class="py-2.5 px-3">대표자</th>
+                  <th class="py-2.5 px-3">연락처</th>
+                  <th class="py-2.5 px-3">주소</th>
+                  <th class="py-2.5 px-3 text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody id="client-db-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 5 (대표님 전용 🔒): 거래명세서 발행 -->
+      <!-- =================================================================== -->
+      <section id="tab-statement" class="tab-view hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-slate-900">🧾 거래명세서 발행 (대표님 전용)</h2>
+            <p class="text-xs text-slate-500">업체와 조회 월을 선택하면 확정된 매출 내역으로 공식 거래명세서가 자동 생성됩니다.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="downloadElementAsPng('statement-render-target', '거래명세서')" class="navy-bg text-white px-4 py-2 rounded-xl text-xs font-bold">🖼️ 명세서 PNG 저장</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end text-xs">
+            <div class="sm:col-span-4">
+              <label class="block font-bold text-slate-600 mb-1">거래처 선택</label>
+              <select id="stmt-client" onchange="renderStatement()" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block font-bold text-slate-600 mb-1">연도</label>
+              <select id="stmt-year" onchange="renderStatement()" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold">
+                <option value="2027">2027년</option>
+                <option value="2026">2026년</option>
+              </select>
+            </div>
+            <div class="sm:col-span-6 flex flex-wrap gap-1.5">
+              <button onclick="selectCurrentStmtMonth()" class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">1월만</button>
+              <button onclick="selectQuarterStmtMonths()" class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">4분기(10~12월)</button>
+              <button onclick="selectAllStmtMonths()" class="px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">연간 전체</button>
+            </div>
+          </div>
+          <div id="stmt-month-checkboxes" class="grid grid-cols-6 sm:grid-cols-12 gap-1.5"></div>
+        </div>
+
+        <div class="bg-slate-200/70 p-3 sm:p-6 rounded-2xl overflow-x-auto">
+          <div id="statement-render-target" class="doc-paper"></div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 6 (대표님 전용 🔒): 매출DB · 미수금 장부 -->
+      <!-- =================================================================== -->
+      <section id="tab-ledger" class="tab-view hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-slate-900">💼 매출DB · 미수금 관리 (대표님 전용)</h2>
+            <p class="text-xs text-slate-500">입금액 수정, 완납 처리, 세금계산서 발행 여부를 한눈에 관리합니다.</p>
+          </div>
+        </div>
+
+        <div id="owner-sales-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex gap-1.5">
+              <button onclick="setSalesFilter('전체')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">전체</button>
+              <button onclick="setSalesFilter('미수금')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold">미수금만</button>
+              <button onclick="setSalesFilter('미발행')" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold">계산서 미발행</button>
+            </div>
+            <input type="text" id="sales-search" oninput="renderSalesTable()" placeholder="업체명, 품목, 견적번호 검색..." class="w-full sm:w-64 px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="py-2.5 px-3">일자</th>
+                  <th class="py-2.5 px-3">거래처</th>
+                  <th class="py-2.5 px-3">품목</th>
+                  <th class="py-2.5 px-3 text-right">합계(VAT포함)</th>
+                  <th class="py-2.5 px-3 text-right">입금액</th>
+                  <th class="py-2.5 px-3 text-right">잔금(미수)</th>
+                  <th class="py-2.5 px-3 text-center">상태</th>
+                  <th class="py-2.5 px-3 text-center">결제조건</th>
+                  <th class="py-2.5 px-3 text-center">계산서</th>
+                  <th class="py-2.5 px-3 text-center">견적번호</th>
+                </tr>
+              </thead>
+              <tbody id="sales-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB CUSTOM: 대표님 직접 추가한 맞춤 업무 탭 화면 -->
+      <!-- =================================================================== -->
+      <section id="tab-custom" class="tab-view hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="custom-tab-view-title" class="text-lg sm:text-xl font-black text-slate-900">📌 맞춤 업무 메뉴</h2>
+            <p class="text-xs text-slate-500">대표님이 직접 추가한 전용 업무 보드입니다. 항목 추가·완료 체크·메모가 자동 저장됩니다.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="openCompanySettingsModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold">⚙️ 탭 이름/목록 수정</button>
+            <button onclick="addCustomTabEntry()" class="navy-bg text-white px-4 py-2 rounded-xl text-xs font-bold">+ 항목 추가</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <input type="text" id="custom-entry-title" placeholder="항목명 / 업체명 / 자재명 입력" class="sm:col-span-4 px-3 py-2 border border-slate-300 rounded-xl bg-white font-bold" />
+            <input type="text" id="custom-entry-detail" placeholder="세부 내용, 연락처, 규격, 금액 등 자유 기록" class="sm:col-span-6 px-3 py-2 border border-slate-300 rounded-xl bg-white" />
+            <button onclick="addCustomTabEntry()" class="sm:col-span-2 navy-bg text-white py-2 px-3 rounded-xl font-bold">+ 등록</button>
+          </div>
+          <div id="custom-tab-entries-list" class="space-y-2"></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- 모바일 하단 탭 바 -->
+  <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-6 py-1.5 text-center shadow-lg">
+    <button onclick="switchTab('schedule')" data-tab="schedule" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-bold text-[#1B365D]">
+      <span class="text-base">📅</span><span>일정표</span>
+    </button>
+    <button onclick="switchTab('quotes')" data-tab="quotes" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-medium text-slate-500">
+      <span class="text-base">📝</span><span>견적서</span>
+    </button>
+    <button onclick="switchTab('gallery')" data-tab="gallery" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-medium text-slate-500">
+      <span class="text-base">📸</span><span>시안·사진</span>
+    </button>
+    <button onclick="switchTab('clients')" data-tab="clients" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-medium text-slate-500">
+      <span class="text-base">🏢</span><span>거래처</span>
+    </button>
+    <button onclick="switchTab('statement')" data-tab="statement" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-medium text-slate-500">
+      <span class="text-base">🧾</span><span>명세서🔒</span>
+    </button>
+    <button onclick="switchTab('ledger')" data-tab="ledger" class="m-nav-btn flex flex-col items-center justify-center text-[10px] font-medium text-slate-500">
+      <span class="text-base">💼</span><span>매출DB🔒</span>
+    </button>
+  </nav>
+
+  <datalist id="client-datalist"></datalist>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: 새 작업일정 등록 및 기존 일정 수정 -->
+  <!-- ===================================================================== -->
+  <div id="schedule-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 id="schedule-modal-title" class="font-bold text-base text-slate-900">📅 새 작업일정 등록</h3>
+        <button onclick="closeModal('schedule-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <input type="hidden" id="sch-edit-id" value="" />
+      <div class="space-y-3 text-sm">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">날짜</label>
+            <input type="date" id="sch-date" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">시간</label>
+            <input type="time" id="sch-time" value="10:00" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-bold text-slate-600">작업 유형</label>
+              <button type="button" onclick="openCompanySettingsModal()" class="text-[10px] text-[#1B365D] underline font-bold">+ 항목수정</button>
+            </div>
+            <select id="sch-type" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold"></select>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-bold text-slate-600">진행 상태</label>
+              <button type="button" onclick="openCompanySettingsModal()" class="text-[10px] text-[#1B365D] underline font-bold">+ 상태수정</button>
+            </div>
+            <select id="sch-status" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-bold"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">담당자 (직접 입력)</label>
+          <input type="text" id="sch-assignee" placeholder="담당자 이름 입력" class="w-full px-3 py-2 border border-slate-300 rounded-xl font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">거래처 / 현장명</label>
+          <input type="text" id="sch-client" list="client-datalist" placeholder="예: 여수시육아종합지원센터" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">작업 내용 및 메모</label>
+          <textarea id="sch-memo" rows="2" placeholder="예: 상담 내용, 실측 치수, 현장 특이사항 등 입력" class="w-full px-3 py-2 border border-slate-300 rounded-xl"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('schedule-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">취소</button>
+        <button id="schedule-modal-save-btn" onclick="saveScheduleEvent()" class="navy-bg text-white px-4 py-2 rounded-xl text-xs font-bold">일정 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL C-1: 재질별 ㎡ 단가표 설정 모달 -->
+  <!-- ===================================================================== -->
+  <div id="unit-price-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-2xl max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-base text-slate-900">⚙️ 재질별 ㎡당 단가표 설정</h3>
+        <button onclick="closeModal('unit-price-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-12 gap-1.5 text-[11px] font-bold text-slate-500 px-2">
+        <span class="col-span-6">재질 / 품목명</span>
+        <span class="col-span-3 text-right">㎡당 단가(원)</span>
+        <span class="col-span-2 text-right">최소금액</span>
+        <span class="col-span-1 text-center">삭제</span>
+      </div>
+      <div id="unit-price-list-box" class="space-y-2 overflow-y-auto flex-1 pr-1 text-xs"></div>
+      <div class="flex items-center justify-between pt-2 border-t">
+        <button onclick="addNewUnitPriceRow()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold">+ 재질 추가</button>
+        <div class="flex gap-2">
+          <button onclick="closeModal('unit-price-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">취소</button>
+          <button onclick="saveUnitPrices()" class="navy-bg text-white px-4 py-2 rounded-xl text-xs font-bold">단가표 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL C-2: 직인(도장) 이미지 업로드 및 크기 조절 모달 -->
+  <!-- ===================================================================== -->
+  <div id="stamp-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-base text-slate-900">💮 직인(도장) 이미지 설정</h3>
+        <button onclick="closeModal('stamp-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <div class="flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded-xl p-5 gap-2">
+        <div class="text-xs text-slate-500">공급자란 도장 미리보기</div>
+        <div id="stamp-preview-box" class="h-20 flex items-center justify-center"></div>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">도장 이미지 파일 선택 (PNG / JPG)</label>
+          <input type="file" id="stamp-file-input" accept="image/*" onchange="handleStampFileUpload(event)" class="w-full text-xs border border-slate-300 rounded-lg p-1.5" />
+        </div>
+        <label class="flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
+          <input type="checkbox" id="stamp-remove-white" checked class="rounded" />
+          <span>흰색 배경 자동 투명 처리</span>
+        </label>
+        <div>
+          <div class="flex justify-between font-bold text-slate-700 mb-1">
+            <span>도장 크기 조절</span>
+            <span id="stamp-size-label">50px</span>
+          </div>
+          <input type="range" id="stamp-size-range" min="36" max="80" value="50" oninput="updateStampSizePreview(this.value)" class="w-full" />
+        </div>
+      </div>
+      <div class="flex justify-between pt-2 border-t">
+        <button onclick="resetCustomStamp()" class="px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-600">기본 도장 복구</button>
+        <button onclick="closeModal('stamp-modal')" class="navy-bg text-white px-4 py-2 rounded-xl text-xs font-bold">적용 완료</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL C-3: 회사정보 · 사업자번호 · 계좌 · 왼쪽 메뉴 탭 통합 설정 모달 -->
+  <!-- ===================================================================== -->
+  <div id="company-settings-modal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-base text-slate-900">🏢 회사정보 · 사업자번호 · 메뉴 탭 직접 설정</h3>
+        <button onclick="closeModal('company-settings-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+
+      <div class="space-y-4 overflow-y-auto flex-1 pr-1 text-xs">
+        <div class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div class="font-bold text-sm navy-text">1. 공급자(사업자) 및 계좌 정보</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">상호명</label>
+              <input type="text" id="cfg-companyName" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg font-bold bg-white" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">사업자등록번호</label>
+              <input type="text" id="cfg-bizNo" placeholder="000-00-00000" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg font-bold bg-white" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">대표자 성명</label>
+              <input type="text" id="cfg-ceoName" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">대표님 잠금 PIN 번호</label>
+              <input type="text" id="cfg-ownerPin" maxlength="8" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg font-mono font-bold bg-white" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">사업장 주소</label>
+            <input type="text" id="cfg-address" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">업태</label>
+              <input type="text" id="cfg-bizType" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">종목</label>
+              <input type="text" id="cfg-bizItem" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">견적서·명세서 하단 입금계좌 안내</label>
+            <input type="text" id="cfg-bankAccount" placeholder="예: 농협 000-0000-0000-00 / 디자인신화(강세미)" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white" />
+          </div>
+        </div>
+
+        <div class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div class="font-bold text-sm navy-text">2. 왼쪽 기본 메뉴 탭 이름 & 아이콘 수정</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-0.5">탭 1 (일정표)</label>
+              <input type="text" id="cfg-tab-schedule" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-0.5">탭 2 (견적서)</label>
+              <input type="text" id="cfg-tab-quotes" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-0.5">탭 3 (시안·사진)</label>
+              <input type="text" id="cfg-tab-gallery" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-0.5">탭 4 (거래처)</label>
+              <input type="text" id="cfg-tab-clients" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-0.5">탭 5 (거래명세서 🔒)</label>
+              <input type="text" id="cfg-tab-statement" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-0.5">탭 6 (매출DB 🔒)</label>
+              <input type="text" id="cfg-tab-ledger" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-2.5 bg-amber-50/70 p-3.5 rounded-xl border border-amber-200">
+          <div class="flex items-center justify-between">
+            <div class="font-bold text-sm text-amber-950">3. 왼쪽 메뉴에 새 업무 탭 추가 · 삭제 · 순서</div>
+            <button onclick="addCustomTabRowInSettings()" class="px-2.5 py-1 rounded-lg navy-bg text-white text-[11px] font-bold">+ 새 탭 추가</button>
+          </div>
+          <p class="text-[11px] text-amber-800">예: 외주·자재처, 크레인배차 일지, 현장 체크리스트 등 필요한 메뉴를 자유롭게 추가하세요.</p>
+          <div id="cfg-custom-tabs-list" class="space-y-2"></div>
+        </div>
+
+        <div class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div class="font-bold text-sm navy-text">4. 일정 작업 유형 · 진행 상태 항목 직접 수정 (쉼표로 구분)</div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">작업 유형 목록 (예: 상담, 실측, 시안작업, 제작/출력, 현장시공, 크레인배차)</label>
+            <input type="text" id="cfg-scheduleTypes" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white font-semibold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">진행 상태 목록 (예: 상담예정, 실측대기, 시안중, 제작중, 시공완료)</label>
+            <input type="text" id="cfg-scheduleStatuses" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white font-semibold" />
+          </div>
+        </div>
+
+        <div class="space-y-2.5 bg-emerald-50/70 p-3.5 rounded-xl border border-emerald-200">
+          <div class="flex items-center justify-between">
+            <div class="font-bold text-sm text-emerald-950">5. 구글 스프레드시트 실시간 연동 (PC ↔ 휴대폰 공유)</div>
+            <span id="gsheet-sync-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">미연결</span>
+          </div>
+          <p class="text-[11px] text-emerald-800 leading-relaxed">
+            대표님 개인 구글 시트의 <strong>Apps Script 웹 앱 URL</strong>을 붙여넣으면 PC와 휴대폰이 실시간으로 자동 동기화됩니다. (비워두면 현재 기기에만 저장)
+          </p>
+          <div>
+            <input type="url" id="cfg-googleSheetUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-2.5 py-2 border border-emerald-300 rounded-lg bg-white font-mono text-[11px]" />
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="syncFromGoogleSheet(true)" class="flex-1 py-2 px-3 rounded-lg bg-white border border-emerald-600 text-emerald-800 font-bold hover:bg-emerald-50">
+              ⬇️ 구글 시트에서 불러오기
+            </button>
+            <button type="button" onclick="syncToGoogleSheet(true)" class="flex-1 py-2 px-3 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">
+              ⬆️ 구글 시트로 지금 저장
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2 bg-blue-50/70 p-3.5 rounded-xl border border-blue-200">
+          <div class="font-bold text-xs navy-text">6. 내 설정 및 데이터 파일 백업 / 복원 (PC↔폰 이동용)</div>
+          <div class="flex gap-2">
+            <button onclick="exportBackupJson()" class="flex-1 py-2 px-3 rounded-lg bg-white border border-[#1B365D] navy-text font-bold hover:bg-blue-50">
+              📥 백업 파일 저장(.json)
+            </button>
+            <label class="flex-1 py-2 px-3 rounded-lg navy-bg text-white font-bold text-center cursor-pointer hover:opacity-95">
+              📤 백업 파일 불러오기
+              <input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t">
+        <button onclick="closeModal('company-settings-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">취소</button>
+        <button onclick="saveCompanySettings()" class="navy-bg text-white px-5 py-2 rounded-xl text-xs font-bold">설정 저장 및 즉시 적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: 고객 전달용 견적서 미리보기 / 인쇄 / PNG 저장 -->
+  <!-- ===================================================================== -->
+  <div id="customer-doc-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="bg-slate-100 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="bg-white px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 no-print">
+        <span class="font-bold text-sm sm:text-base text-slate-800">고객 전달용 견적서 (견적번호·결제조건 자동 숨김)</span>
+        <div class="flex items-center gap-2">
+          <button onclick="printCustomerQuote()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold">🖨️ 인쇄</button>
+          <button onclick="downloadElementAsPng('customer-quote-paper', '견적서')" class="navy-bg text-white px-3.5 py-1.5 rounded-lg text-xs font-bold">🖼️ PNG 저장</button>
+          <button onclick="closeModal('customer-doc-modal')" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-bold">✕ 닫기</button>
+        </div>
+      </div>
+      <div class="p-3 sm:p-6 overflow-y-auto flex-1">
+        <div id="customer-quote-paper" class="doc-paper"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: 새 현장/시안 폴더 추가 -->
+  <!-- ===================================================================== -->
+  <div id="project-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-base text-slate-900">📁 새 현장/시안 폴더 생성</h3>
+        <button onclick="closeModal('project-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">거래처명</label>
+          <input type="text" id="prj-client" list="client-datalist" placeholder="업체명 선택 또는 입력" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">공사 / 제작 건명</label>
+          <input type="text" id="prj-title" placeholder="예: 돌출 LED 채널간판 및 유리창 시트시공" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">규격 / 사양 메모</label>
+          <input type="text" id="prj-spec" placeholder="예: 가로 3200 x 세로 800mm / 갈바프레임 지정색 도장" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('project-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">취소</button>
+        <button onclick="createNewProject()" class="navy-bg text-white px-4 py-2 rounded-xl text-xs font-bold">폴더 생성</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: 새 거래처 등록 -->
+  <!-- ===================================================================== -->
+  <div id="client-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-base text-slate-900">🏢 거래처DB 등록</h3>
+        <button onclick="closeModal('client-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">거래처명 *</label>
+          <input type="text" id="cli-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">사업자번호</label>
+            <input type="text" id="cli-bizNo" placeholder="000-00-00000" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">대표자명</label>
+            <input type="text" id="cli-ceo" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">연락처</label>
+          <input type="text" id="cli-phone" placeholder="010-0000-0000" class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">주소 및 비고</label>
+          <input type="text" id="cli-address" placeholder="전남 여수시..." class="w-full px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('client-modal')" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">취소</button>
+        <button onclick="saveNewClient()" class="navy-bg text-white px-4 py-2 rounded-xl text-xs font-bold">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: 이미지 라이트박스 전체화면 보기 -->
+  <!-- ===================================================================== -->
+  <div id="lightbox-modal" onclick="closeModal('lightbox-modal')" class="hidden fixed inset-0 z-50 bg-black/85 flex flex-col items-center justify-center p-4">
+    <img id="lightbox-img" src="" alt="미리보기" class="max-w-full max-h-[80vh] rounded-xl shadow-2xl border border-white/20" />
+    <div id="lightbox-caption" class="mt-3 text-white text-sm font-medium bg-black/60 px-4 py-1.5 rounded-full"></div>
+  </div>
+
+  <div id="print-area" class="hidden"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 초기 데이터 & 상태 관리 (단가표·권한PIN·일정·견적·매출·사진DB)
+    // =========================================================================
+    const STORAGE_KEY = 'design_myth_intranet_v30';
+
+    function createSvgPlaceholder(title, subtitle, bg1, bg2, icon) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs>
+        <rect width="600" height="400" fill="url(#g)"/>
+        <rect x="24" y="24" width="552" height="352" rx="16" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-dasharray="8 6"/>
+        <text x="300" y="155" font-size="48" text-anchor="middle" fill="#ffffff">${icon}</text>
+        <text x="300" y="215" font-family="sans-serif" font-size="22" font-weight="bold" text-anchor="middle" fill="#ffffff">${title}</text>
+        <text x="300" y="250" font-family="sans-serif" font-size="14" text-anchor="middle" fill="rgba(255,255,255,0.85)">${subtitle}</text>
+        <text x="300" y="340" font-family="sans-serif" font-size="12" text-anchor="middle" fill="rgba(255,255,255,0.65)">디자인신화 현장·시안 아카이브</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    const DEFAULT_DATA = {
+      ownerPin: '1234',
+      googleSheetUrl: '',
+      companyInfo: {
+        companyName: '디자인신화',
+        bizNo: '417-15-15247',
+        ceoName: '강세미',
+        address: '전라남도 여수시 화산1길',
+        bizType: '서비스',
+        bizItem: '간판, 인쇄',
+        bankAccount: '농협 / 디자인신화 (강세미)'
+      },
+      tabLabels: {
+        schedule: '작업 일정표 (메인)',
+        quotes: '자동 견적서 작성',
+        gallery: '업체별 시안·시공사진',
+        clients: '거래처DB 목록',
+        statement: '거래명세서 발행',
+        ledger: '매출DB · 미수금'
+      },
+      customTabs: [],
+      customTabEntries: {},
+      customStamp: { url: '', size: 50 },
+      scheduleTypes: ['상담', '실측', '시안작업', '제작/출력', '현장시공', '크레인배차'],
+      scheduleStatuses: ['상담예정', '실측대기', '시안중', '제작중', '시공완료'],
+      unitPrices: [
+        { id: 'u1', name: '플렉스간판 (천갈이/출력)', pricePerSqm: 55000, minPrice: 80000 },
+        { id: 'u2', name: '실사출력 (유포지/시트지)', pricePerSqm: 35000, minPrice: 30000 },
+        { id: 'u3', name: '현수막 출력 (열재단/마감)', pricePerSqm: 15000, minPrice: 20000 },
+        { id: 'u4', name: '포맥스/아크릴 현판 (UV인쇄)', pricePerSqm: 90000, minPrice: 50000 },
+        { id: 'u5', name: '갈바 프레임 + LED 채널간판', pricePerSqm: 280000, minPrice: 350000 }
+      ],
+      clients: [
+        { id: 'c1', name: '여수시육아종합지원센터', bizNo: '417-82-12345', ceo: '센터장', phone: '061-659-1234', address: '전남 여수시 시청로' },
+        { id: 'c2', name: '주식회사 성심산업', bizNo: '417-81-54321', ceo: '김대표', phone: '010-3344-5566', address: '전남 여수시 여수산단로' },
+        { id: 'c3', name: '여수항만물류(주)', bizNo: '417-86-98765', ceo: '박소장', phone: '010-8877-6655', address: '전남 여수시 엑스포대로' }
+      ],
+      schedules: [
+        { id: 's1', date: '2027-01-05', time: '10:00', type: '실측', assignee: '강세미 대표', clientName: '여수시육아종합지원센터', memo: '전면 플렉스간판 및 유리창 시트 실측', status: '시공완료' },
+        { id: 's2', date: '2027-01-08', time: '14:00', type: '크레인배차', assignee: '현장 팀장', clientName: '주식회사 성심산업', memo: '공장 외벽 대형 채널간판 스카이 크레인 작업', status: '제작중' },
+        { id: 's3', date: '2027-01-12', time: '11:00', type: '현장시공', assignee: '강세미 대표', clientName: '여수항만물류(주)', memo: '사무동 출입구 현판 및 주차 안내표지판 설치', status: '시안중' }
+      ],
+      quotes: [
+        {
+          estNo: 'EST-20270101-01',
+          date: '2027-01-01',
+          clientName: '여수시육아종합지원센터',
+          clientPhone: '061-659-1234',
+          payType: '세금계산서 발행',
+          workDate: '2027-01-05',
+          assignee: '강세미 대표',
+          status: '확정',
+          items: [
+            { mmdd: '01/05', name: '전면 플렉스간판 천갈이', spec: '4000x900mm', qty: 1, price: 250000 },
+            { mmdd: '01/05', name: '출입구 유리창 썬팅 시트', spec: '1200x2100mm', qty: 2, price: 85000 }
+          ]
+        }
+      ],
+      sales: [
+        {
+          id: 'sal_1',
+          date: '2027-01-05',
+          clientName: '여수시육아종합지원센터',
+          item: '전면 플렉스간판 천갈이 외 1건',
+          spec: '1식',
+          qty: 1,
+          price: 420000,
+          supply: 420000,
+          tax: 42000,
+          total: 462000,
+          paid: 462000,
+          payType: '세금계산서 발행',
+          proof: '세금계산서 발행',
+          estNo: 'EST-20270101-01'
+        },
+        {
+          id: 'sal_2',
+          date: '2027-01-08',
+          clientName: '주식회사 성심산업',
+          item: '공장 외벽 대형 LED 채널간판',
+          spec: '6000x1200mm',
+          qty: 1,
+          price: 1800000,
+          supply: 1800000,
+          tax: 180000,
+          total: 1980000,
+          paid: 1000000,
+          payType: '선결제(현금)',
+          proof: '세금계산서 발행',
+          estNo: 'EST-20270104-01'
+        }
+      ],
+      projects: [
+        {
+          id: 'p_1',
+          clientName: '여수시육아종합지원센터',
+          title: '전면 플렉스간판 및 유리창 시트시공',
+          spec: '4000x900mm 플렉스 / 실사출력 시트',
+          updatedAt: '2027-01-05',
+          photos: {
+            site: [{ id: 'ph1', caption: '시공 전 전면 실측', url: createSvgPlaceholder('시공 전 현장 실측', '가로 4000 x 세로 900mm', '#1e3a8a', '#3b82f6', '📏') }],
+            draft: [{ id: 'ph2', caption: '최종 확정 시안', url: createSvgPlaceholder('여수시육아종합지원센터 시안', '고딕 볼드 / 네이비 포인트', '#0f766e', '#14b8a6', '🎨') }],
+            done: [{ id: 'ph3', caption: '간판 및 시트 시공완료', url: createSvgPlaceholder('현장 시공 완료 사진', '점등 및 마감 확인 완료', '#1B365D', '#475569', '✅') }]
+          }
+        }
+      ]
+    };
+
+    let appState = loadState();
+    let isOwnerMode = false;
+    let currentTab = 'schedule';
+    let currentCustomTabId = '';
+    let calYear = 2027;
+    let calMonth = 1;
+    let selectedCalDate = '';
+    let scheduleFilterMode = 'ALL';
+    let selectedProjectId = appState.projects[0]?.id || '';
+    let activePhotoCategory = 'site';
+    let stmtSelectedMonths = [1];
+    let salesFilter = '전체';
+    let quoteFormItems = [];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        const parsed = JSON.parse(raw);
+        return {
+          ownerPin: parsed.ownerPin || '1234',
+          googleSheetUrl: parsed.googleSheetUrl || '',
+          companyInfo: { ...DEFAULT_DATA.companyInfo, ...(parsed.companyInfo || {}) },
+          tabLabels: { ...DEFAULT_DATA.tabLabels, ...(parsed.tabLabels || {}) },
+          customTabs: Array.isArray(parsed.customTabs) ? parsed.customTabs : [],
+          customTabEntries: parsed.customTabEntries || {},
+          customStamp: parsed.customStamp || { url: '', size: 50 },
+          scheduleTypes: Array.isArray(parsed.scheduleTypes) && parsed.scheduleTypes.length > 0 ? parsed.scheduleTypes : [...DEFAULT_DATA.scheduleTypes],
+          scheduleStatuses: Array.isArray(parsed.scheduleStatuses) && parsed.scheduleStatuses.length > 0 ? parsed.scheduleStatuses : [...DEFAULT_DATA.scheduleStatuses],
+          unitPrices: parsed.unitPrices || DEFAULT_DATA.unitPrices,
+          clients: parsed.clients || DEFAULT_DATA.clients,
+          schedules: parsed.schedules || DEFAULT_DATA.schedules,
+          quotes: parsed.quotes || DEFAULT_DATA.quotes,
+          sales: parsed.sales || DEFAULT_DATA.sales,
+          projects: parsed.projects || DEFAULT_DATA.projects
+        };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_DATA));
+      }
+    }
+
+    let gsheetSaveTimer = null;
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      if (appState.googleSheetUrl) {
+        clearTimeout(gsheetSaveTimer);
+        gsheetSaveTimer = setTimeout(() => {
+          syncToGoogleSheet(false);
+        }, 900);
+      }
+    }
+
+    async function syncToGoogleSheet(manual = false) {
+      const url = (document.getElementById('cfg-googleSheetUrl')?.value || appState.googleSheetUrl || '').trim();
+      if (!url) {
+        if (manual) showToast('먼저 구글 시트 웹 앱 URL을 입력해 주세요.', 'warn');
+        return;
+      }
+      try {
+        if (manual) showToast('구글 시트로 데이터를 전송 중입니다...', 'info');
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(appState)
+        });
+        updateGsheetBadge(true);
+        if (manual) showToast('구글 스프레드시트 저장 완료!');
+      } catch (err) {
+        updateGsheetBadge(false);
+        if (manual) showToast('구글 시트 전송 중 오류가 발생했습니다. URL을 확인해 주세요.', 'warn');
+      }
+    }
+
+    async function syncFromGoogleSheet(manual = false) {
+      const url = (document.getElementById('cfg-googleSheetUrl')?.value || appState.googleSheetUrl || '').trim();
+      if (!url) {
+        if (manual) showToast('먼저 구글 시트 웹 앱 URL을 입력해 주세요.', 'warn');
+        return;
+      }
+      try {
+        if (manual) showToast('구글 시트에서 최신 데이터를 불러오는 중...', 'info');
+        const res = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now());
+        const text = await res.text();
+        if (!text || text.trim() === '{}' || text.trim() === '') {
+          if (manual) showToast('구글 시트가 아직 비어 있습니다. 먼저 [지금 저장]을 눌러주세요.', 'info');
+          return;
+        }
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed === 'object' && parsed.companyInfo) {
+          parsed.googleSheetUrl = url;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          appState = loadState();
+          refreshAllViews();
+          updateGsheetBadge(true);
+          if (manual) showToast('구글 시트 최신 데이터 동기화 완료!');
+        }
+      } catch (err) {
+        updateGsheetBadge(false);
+        if (manual) showToast('구글 시트 불러오기 실패 (배포 권한을 "모든 사용자"로 확인하세요)', 'warn');
+      }
+    }
+
+    function updateGsheetBadge(connected) {
+      const badge = document.getElementById('gsheet-sync-badge');
+      if (!badge) return;
+      if (connected) {
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white';
+        badge.textContent = '● 실시간 연동됨';
+      } else {
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
+        badge.textContent = '미연결';
+      }
+    }
+
+    function resetDemoData() {
+      appState = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      saveState();
+      refreshAllViews();
+      showToast('초기 샘플 데이터로 복원되었습니다.', 'info');
+    }
+
+    // =========================================================================
+    // 2. 공통 유틸리티 (숫자 포맷, 한글 금액 변환, 토스트 알림)
+    // =========================================================================
+    function fmtNum(n) {
+      return Math.round(Number(n) || 0).toLocaleString('ko-KR');
+    }
+
+    function getTodayStr() {
+      return '2027-01-01';
+    }
+
+    function getTodayMMDD() {
+      return '01/01';
+    }
+
+    function numberToKorean(num) {
+      num = Math.floor(Number(num) || 0);
+      if (num === 0) return '영';
+      const units = ['', '십', '백', '천'];
+      const bigUnits = ['', '만', '억', '조'];
+      const digits = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+      let result = '';
+      let bigIdx = 0;
+
+      while (num > 0) {
+        const part = num % 10000;
+        if (part > 0) {
+          let partStr = '';
+          let temp = part;
+          for (let i = 0; i < 4 && temp > 0; i++) {
+            const d = temp % 10;
+            if (d > 0) {
+              partStr = digits[d] + units[i] + partStr;
+            }
+            temp = Math.floor(temp / 10);
+          }
+          result = partStr + bigUnits[bigIdx] + result;
+        }
+        num = Math.floor(num / 10000);
+        bigIdx++;
+      }
+      return result;
+    }
+
+    function showToast(msg, type = 'ok') {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      const bg = type === 'warn' ? 'bg-rose-600' : type === 'info' ? 'bg-slate-800' : 'bg-[#1B365D]';
+      el.className = `${bg} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold transition-all duration-300`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 3. 권한 전환 (직원 모드 <-> 대표님 PIN 잠금 해제) & 탭 이동
+    // =========================================================================
+    function toggleAuthMode() {
+      if (isOwnerMode) {
+        isOwnerMode = false;
+        updateAuthUI();
+        if (currentTab === 'statement' || currentTab === 'ledger') {
+          switchTab('schedule');
+        }
+        showToast('직원 모드로 전환되었습니다. (매출DB 잠금)', 'info');
+      } else {
+        document.getElementById('pin-input').value = '';
+        document.getElementById('pin-modal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('pin-input').focus(), 100);
+      }
+    }
+
+    function verifyOwnerPin() {
+      const entered = document.getElementById('pin-input').value.trim();
+      if (entered === appState.ownerPin) {
+        isOwnerMode = true;
+        closeModal('pin-modal');
+        updateAuthUI();
+        showToast('대표님 모드가 활성화되었습니다. (매출DB 잠금 해제)');
+      } else {
+        showToast('PIN 번호가 일치하지 않습니다.', 'warn');
+      }
+    }
+
+    function updateAuthUI() {
+      const dBtn = document.getElementById('desktop-auth-btn');
+      const dLabel = document.getElementById('desktop-auth-label');
+      const mBtn = document.getElementById('mobile-auth-btn');
+      const lockIcon = document.getElementById('nav-lock-icon');
+
+      if (isOwnerMode) {
+        if (dBtn) dBtn.className = 'w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-between transition bg-emerald-600/90 hover:bg-emerald-600 text-white border border-emerald-400/40';
+        if (dLabel) dLabel.textContent = '🔓 대표님 모드 (전체 열람)';
+        if (mBtn) {
+          mBtn.className = 'text-[11px] bg-emerald-500 text-white px-2 py-1.5 rounded-lg font-bold';
+          mBtn.textContent = '🔓 대표모드';
+        }
+        if (lockIcon) lockIcon.textContent = '🔓';
+        document.querySelectorAll('.lock-badge').forEach(b => b.textContent = '🔓');
+      } else {
+        if (dBtn) dBtn.className = 'w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-between transition bg-slate-800/80 hover:bg-slate-800 text-amber-300 border border-amber-400/30';
+        if (dLabel) dLabel.textContent = '🔒 직원 모드 (매출DB 잠금)';
+        if (mBtn) {
+          mBtn.className = 'text-[11px] bg-amber-500/90 text-slate-950 px-2 py-1.5 rounded-lg font-bold';
+          mBtn.textContent = '🔒 직원모드';
+        }
+        if (lockIcon) lockIcon.textContent = '🔒';
+        document.querySelectorAll('.lock-badge').forEach(b => b.textContent = '🔒');
+      }
+      renderCustomNavMenu();
+    }
+
+    function switchTab(tab, customId = '') {
+      if ((tab === 'statement' || tab === 'ledger') && !isOwnerMode) {
+        showToast('대표님 전용 메뉴입니다. 우측 상단에서 대표님 모드로 전환하세요.', 'warn');
+        toggleAuthMode();
+        return;
+      }
+
+      if (tab === 'custom' && customId) {
+        const cTab = (appState.customTabs || []).find(t => t.id === customId);
+        if (cTab && cTab.ownerOnly && !isOwnerMode) {
+          showToast('대표님 전용 메뉴입니다. 대표님 모드로 전환 후 이용해 주세요.', 'warn');
+          toggleAuthMode();
+          return;
+        }
+        currentCustomTabId = customId;
+      } else {
+        currentCustomTabId = '';
+      }
+
+      currentTab = tab;
+      document.querySelectorAll('.tab-view').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById('tab-' + tab);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('#desktop-nav .nav-btn').forEach(btn => {
+        const active = tab !== 'custom' && btn.dataset.tab === tab;
+        btn.className = active
+          ? 'nav-btn w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-bold transition text-left bg-white text-[#1B365D] shadow'
+          : 'nav-btn w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10';
+      });
+
+      document.querySelectorAll('.custom-nav-btn').forEach(btn => {
+        const active = tab === 'custom' && btn.dataset.customId === currentCustomTabId;
+        btn.className = active
+          ? 'custom-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition text-left bg-white text-[#1B365D] shadow'
+          : 'custom-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10';
+      });
+
+      const subTitles = appState.tabLabels || DEFAULT_DATA.tabLabels;
+      if (tab === 'custom') {
+        const cTab = (appState.customTabs || []).find(t => t.id === currentCustomTabId);
+        document.getElementById('mobile-subtitle').textContent = cTab ? cTab.label : '추가 업무';
+        renderCustomTabView();
+      } else {
+        document.getElementById('mobile-subtitle').textContent = subTitles[tab] || '';
+      }
+
+      if (tab === 'schedule') renderScheduleMain();
+      if (tab === 'quotes') { renderCalcMaterialDropdown(); renderQuoteList(); }
+      if (tab === 'gallery') { renderProjectList(); renderProjectDetail(); }
+      if (tab === 'clients') renderClientDBTable();
+      if (tab === 'statement') { populateStatementClients(); renderStatement(); }
+      if (tab === 'ledger') { renderOwnerSalesKpis(); renderSalesTable(); }
+    }
+
+    // =========================================================================
+    // 4. TAB 1: 메인 작업 일정표 (KPI 카드 모션 + 월간 캘린더 + 일별 상세)
+    // =========================================================================
+    function renderScheduleMain() {
+      const totalCnt = appState.schedules.length;
+      const activeCnt = appState.schedules.filter(s => s.status !== '시공완료').length;
+      const craneCnt = appState.schedules.filter(s => s.type === '크레인배차').length;
+      const doneCnt = appState.schedules.filter(s => s.status === '시공완료').length;
+
+      const kpis = [
+        { key: 'ALL', label: '전체 등록 일정', count: totalCnt, icon: '📋', color: 'text-[#1B365D]' },
+        { key: 'ACTIVE', label: '진행 중 작업', count: activeCnt, icon: '⚡', color: 'text-amber-600' },
+        { key: 'CRANE', label: '크레인 배차', count: craneCnt, icon: '🏗️', color: 'text-purple-700' },
+        { key: 'DONE', label: '시공 완료', count: doneCnt, icon: '✅', color: 'text-emerald-600' }
+      ];
+
+      document.getElementById('schedule-kpi-cards').innerHTML = kpis.map(k => {
+        const isSelected = !selectedCalDate && scheduleFilterMode === k.key;
+        return `
+          <button onclick="applyScheduleFilter('${k.key}', true)" class="text-left bg-white p-3.5 rounded-2xl border-2 transition transform hover:-translate-y-0.5 active:scale-95 shadow-sm ${isSelected ? 'border-[#1B365D] bg-blue-50/40' : 'border-slate-200 hover:border-blue-300'}">
+            <div class="flex items-center justify-between text-xs font-bold text-slate-500">
+              <span>${k.label}</span>
+              <span class="text-base">${k.icon}</span>
+            </div>
+            <div class="mt-1.5 text-2xl font-black ${k.color}">${k.count}<span class="text-xs font-bold text-slate-400 ml-1">건</span></div>
+          </button>
+        `;
+      }).join('');
+
+      renderCalendarGrid();
+      renderScheduleList();
+    }
+
+    function applyScheduleFilter(mode, shouldScroll) {
+      selectedCalDate = '';
+      scheduleFilterMode = mode;
+      renderScheduleMain();
+
+      if (shouldScroll) {
+        const board = document.getElementById('schedule-board-box');
+        board.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        board.classList.remove('pulse-target');
+        void board.offsetWidth;
+        board.classList.add('pulse-target');
+      }
+    }
+
+    function changeCalendarMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 1) { calMonth = 12; calYear--; }
+      if (calMonth > 12) { calMonth = 1; calYear++; }
+      selectedCalDate = '';
+      renderScheduleMain();
+    }
+
+    function resetCalendarSelection() {
+      selectedCalDate = '';
+      scheduleFilterMode = 'ALL';
+      renderScheduleMain();
+    }
+
+    function selectCalendarDate(dateStr) {
+      if (selectedCalDate === dateStr) {
+        selectedCalDate = '';
+      } else {
+        selectedCalDate = dateStr;
+      }
+      renderScheduleMain();
+      const board = document.getElementById('schedule-board-box');
+      board.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      board.classList.remove('pulse-target');
+      void board.offsetWidth;
+      board.classList.add('pulse-target');
+    }
+
+    function renderCalendarGrid() {
+      document.getElementById('calendar-month-title').textContent = `${calYear}년 ${calMonth}월`;
+      const firstDay = new Date(calYear, calMonth - 1, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth, 0).getDate();
+
+      let html = '';
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="h-16 sm:h-20 rounded-xl bg-slate-50/70"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${calYear}-${String(calMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayEvents = appState.schedules.filter(s => s.date === dateStr);
+        const isSelected = selectedCalDate === dateStr;
+        const dow = (firstDay + d - 1) % 7;
+        const dayColor = dow === 0 ? 'text-rose-600' : dow === 6 ? 'text-blue-600' : 'text-slate-800';
+
+        html += `
+          <div onclick="selectCalendarDate('${dateStr}')" class="h-16 sm:h-20 rounded-xl border p-1 cursor-pointer transition flex flex-col justify-between overflow-hidden ${isSelected ? 'border-2 border-[#1B365D] bg-blue-50 shadow-sm' : 'border-slate-200 bg-white hover:border-[#1B365D]'}">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold ${dayColor}">${d}</span>
+              ${dayEvents.length > 0 ? `<span class="text-[10px] px-1.5 rounded-full bg-[#1B365D] text-white font-bold">${dayEvents.length}</span>` : ''}
+            </div>
+            <div class="space-y-0.5 overflow-hidden">
+              ${dayEvents.slice(0, 2).map(ev => `
+                <div class="text-[10px] truncate px-1 py-0.2 rounded ${ev.type === '크레인배차' ? 'bg-purple-100 text-purple-800 font-bold' : ev.status === '시공완료' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+                  ${ev.clientName}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+      document.getElementById('calendar-grid').innerHTML = html;
+    }
+
+    function renderScheduleList() {
+      document.querySelectorAll('.sch-filter-chip').forEach(btn => {
+        const active = !selectedCalDate && btn.dataset.sfilter === scheduleFilterMode;
+        btn.className = active
+          ? 'sch-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-[#1B365D] text-white'
+          : 'sch-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600';
+      });
+
+      let list = [...appState.schedules].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+      const subEl = document.getElementById('schedule-filter-subtitle');
+      const titleEl = document.getElementById('schedule-board-title');
+
+      if (selectedCalDate) {
+        list = list.filter(s => s.date === selectedCalDate);
+        if (subEl) subEl.textContent = '선택 날짜 상세 일정';
+        if (titleEl) titleEl.textContent = `${selectedCalDate} 작업 목록 (${list.length}건)`;
+      } else if (scheduleFilterMode === 'ACTIVE') {
+        list = list.filter(s => s.status !== '시공완료');
+        if (subEl) subEl.textContent = '상태 필터 적용중';
+        if (titleEl) titleEl.textContent = `진행 중 작업 (${list.length}건)`;
+      } else if (scheduleFilterMode === 'CRANE') {
+        list = list.filter(s => s.type === '크레인배차');
+        if (subEl) subEl.textContent = '유형 필터 적용중';
+        if (titleEl) titleEl.textContent = `크레인 배차 일정 (${list.length}건)`;
+      } else if (scheduleFilterMode === 'DONE') {
+        list = list.filter(s => s.status === '시공완료');
+        if (subEl) subEl.textContent = '상태 필터 적용중';
+        if (titleEl) titleEl.textContent = `시공 완료 내역 (${list.length}건)`;
+      } else {
+        if (subEl) subEl.textContent = '전체 작업 목록';
+        if (titleEl) titleEl.textContent = `등록된 전체 일정 (${list.length}건)`;
+      }
+
+      const box = document.getElementById('schedule-list-container');
+      if (!box) return;
+      if (list.length === 0) {
+        box.innerHTML = `<div class="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">해당 조건의 일정이 없습니다. 우측 상단 [+ 일정 추가]로 등록해 주세요.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(ev => {
+        const statuses = appState.scheduleStatuses || DEFAULT_DATA.scheduleStatuses;
+        const typeBadgeCls = ev.type === '크레인배차'
+          ? 'bg-purple-100 text-purple-800'
+          : ev.type === '상담'
+            ? 'bg-teal-100 text-teal-800'
+            : 'bg-blue-100 text-blue-800';
+        return `
+        <div class="day-panel-enter p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white transition space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-mono font-bold text-[#1B365D]">${ev.date.slice(5).replace('-', '/')} ${ev.time}</span>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${typeBadgeCls}">${ev.type}</span>
+            </div>
+            <select onchange="updateScheduleStatus('${ev.id}', this.value)" class="text-[11px] font-bold px-2 py-0.5 rounded-lg border border-slate-300 bg-white">
+              ${statuses.map(st => `<option value="${st}" ${ev.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+          </div>
+          <div class="font-bold text-sm text-slate-900">${ev.clientName}</div>
+          <div class="text-xs text-slate-600 whitespace-pre-line">${ev.memo || '-'}</div>
+          <div class="flex items-center justify-between pt-1 text-[11px] text-slate-500">
+            <span>담당: <strong class="text-slate-700">${ev.assignee || '미지정'}</strong></span>
+            <div class="flex items-center gap-2.5">
+              <button onclick="openEditScheduleModal('${ev.id}')" class="text-[#1B365D] font-bold hover:underline">✏️ 수정</button>
+              <button onclick="deleteSchedule('${ev.id}')" class="text-slate-400 hover:text-rose-600">삭제</button>
+            </div>
+          </div>
+        </div>
+      `;
+      }).join('');
+    }
+
+    function populateScheduleSelectOptions(selectedType, selectedStatus) {
+      const types = appState.scheduleTypes || DEFAULT_DATA.scheduleTypes;
+      const statuses = appState.scheduleStatuses || DEFAULT_DATA.scheduleStatuses;
+      const typeSel = document.getElementById('sch-type');
+      const statusSel = document.getElementById('sch-status');
+
+      const allTypes = selectedType && !types.includes(selectedType) ? [selectedType, ...types] : types;
+      const allStatuses = selectedStatus && !statuses.includes(selectedStatus) ? [selectedStatus, ...statuses] : statuses;
+
+      typeSel.innerHTML = allTypes.map(t => `<option value="${t}">${t}</option>`).join('');
+      statusSel.innerHTML = allStatuses.map(s => `<option value="${s}">${s}</option>`).join('');
+
+      if (selectedType) typeSel.value = selectedType;
+      if (selectedStatus) statusSel.value = selectedStatus;
+    }
+
+    function updateScheduleStatus(id, newStatus) {
+      const ev = appState.schedules.find(s => s.id === id);
+      if (!ev) return;
+      ev.status = newStatus;
+      saveState();
+      renderScheduleMain();
+      showToast(`진행 상태가 '${newStatus}'(으)로 변경되었습니다.`);
+    }
+
+    function openScheduleModal(presetDate) {
+      renderClientDatalist();
+      const defaultType = (appState.scheduleTypes || DEFAULT_DATA.scheduleTypes)[0] || '상담';
+      const defaultStatus = (appState.scheduleStatuses || DEFAULT_DATA.scheduleStatuses)[0] || '상담예정';
+      populateScheduleSelectOptions(defaultType, defaultStatus);
+
+      document.getElementById('sch-edit-id').value = '';
+      document.getElementById('schedule-modal-title').textContent = '📅 새 작업일정 등록';
+      document.getElementById('schedule-modal-save-btn').textContent = '일정 저장';
+      document.getElementById('sch-date').value = presetDate || selectedCalDate || getTodayStr();
+      document.getElementById('sch-time').value = '10:00';
+      document.getElementById('sch-assignee').value = '';
+      document.getElementById('sch-client').value = '';
+      document.getElementById('sch-memo').value = '';
+      document.getElementById('schedule-modal').classList.remove('hidden');
+    }
+
+    function openEditScheduleModal(id) {
+      const ev = appState.schedules.find(s => s.id === id);
+      if (!ev) return;
+      renderClientDatalist();
+      populateScheduleSelectOptions(ev.type, ev.status);
+
+      document.getElementById('sch-edit-id').value = ev.id;
+      document.getElementById('schedule-modal-title').textContent = '✏️ 작업일정 내용 수정';
+      document.getElementById('schedule-modal-save-btn').textContent = '수정 내용 저장';
+      document.getElementById('sch-date').value = ev.date || getTodayStr();
+      document.getElementById('sch-time').value = ev.time || '10:00';
+      document.getElementById('sch-assignee').value = ev.assignee || '';
+      document.getElementById('sch-client').value = ev.clientName || '';
+      document.getElementById('sch-memo').value = ev.memo || '';
+      document.getElementById('schedule-modal').classList.remove('hidden');
+    }
+
+    function saveScheduleEvent() {
+      const editId = document.getElementById('sch-edit-id').value.trim();
+      const date = document.getElementById('sch-date').value || getTodayStr();
+      const time = document.getElementById('sch-time').value || '10:00';
+      const type = document.getElementById('sch-type').value;
+      const status = document.getElementById('sch-status').value || '실측대기';
+      const assignee = document.getElementById('sch-assignee').value.trim();
+      const clientName = document.getElementById('sch-client').value.trim();
+      const memo = document.getElementById('sch-memo').value.trim();
+
+      if (!clientName) { showToast('거래처 또는 현장명을 입력해 주세요.', 'warn'); return; }
+
+      upsertClientDB(clientName, '');
+
+      if (editId) {
+        const idx = appState.schedules.findIndex(s => s.id === editId);
+        if (idx >= 0) {
+          appState.schedules[idx] = {
+            ...appState.schedules[idx],
+            date,
+            time,
+            type,
+            status,
+            assignee,
+            clientName,
+            memo
+          };
+        }
+        saveState();
+        closeModal('schedule-modal');
+        renderScheduleMain();
+        showToast('작업 일정 내용이 수정되었습니다.');
+      } else {
+        appState.schedules.push({
+          id: 'sch_' + Date.now(),
+          date,
+          time,
+          type,
+          assignee,
+          clientName,
+          memo,
+          status
+        });
+        saveState();
+        closeModal('schedule-modal');
+        renderScheduleMain();
+        showToast('작업 일정이 등록되었습니다.');
+      }
+    }
+
+    function deleteSchedule(id) {
+      appState.schedules = appState.schedules.filter(s => s.id !== id);
+      saveState();
+      renderScheduleMain();
+      showToast('일정이 삭제되었습니다.', 'warn');
+    }
+
+    // =========================================================================
+    // 5. TAB 2: 재질·사이즈 자동 계산기 & 견적서 작성·확정
+    // =========================================================================
+    function renderCalcMaterialDropdown() {
+      const sel = document.getElementById('calc-material');
+      if (!sel) return;
+      sel.innerHTML = appState.unitPrices.map(u =>
+        `<option value="${u.id}">${u.name} (㎡당 ${fmtNum(u.pricePerSqm)}원)</option>`
+      ).join('');
+      recalcSizeQuote();
+    }
+
+    function recalcSizeQuote() {
+      const matId = document.getElementById('calc-material').value;
+      const mat = appState.unitPrices.find(u => u.id === matId) || appState.unitPrices[0];
+      if (!mat) return;
+
+      const w = Math.max(0, Number(document.getElementById('calc-width').value) || 0);
+      const h = Math.max(0, Number(document.getElementById('calc-height').value) || 0);
+      const qty = Math.max(1, Number(document.getElementById('calc-qty').value) || 1);
+
+      const sqm = (w / 1000) * (h / 1000);
+      const unitCalc = Math.max(mat.minPrice, Math.round((sqm * mat.pricePerSqm) / 1000) * 1000);
+      const total = unitCalc * qty;
+
+      document.getElementById('calc-area-info').textContent = `면적: ${sqm.toFixed(2)} ㎡ (${w}×${h}mm) · 개당 ${fmtNum(unitCalc)}원`;
+      document.getElementById('calc-result-price').textContent = `예상 공급가: ${fmtNum(total)}원`;
+    }
+
+    function addCalculatedItemToQuote() {
+      const matId = document.getElementById('calc-material').value;
+      const mat = appState.unitPrices.find(u => u.id === matId) || appState.unitPrices[0];
+      if (!mat) return;
+
+      const w = Math.max(0, Number(document.getElementById('calc-width').value) || 0);
+      const h = Math.max(0, Number(document.getElementById('calc-height').value) || 0);
+      const qty = Math.max(1, Number(document.getElementById('calc-qty').value) || 1);
+      const sqm = (w / 1000) * (h / 1000);
+      const unitCalc = Math.max(mat.minPrice, Math.round((sqm * mat.pricePerSqm) / 1000) * 1000);
+
+      const dateVal = document.getElementById('q-date').value || getTodayStr();
+      const mmdd = dateVal.slice(5).replace('-', '/');
+
+      quoteFormItems.push({
+        mmdd,
+        name: mat.name,
+        spec: `${w}x${h}mm`,
+        qty,
+        price: unitCalc
+      });
+      renderQuoteItemRows();
+      showToast('계산된 품목이 견적서에 추가되었습니다.');
+    }
+
+    function openUnitPriceModal() {
+      const box = document.getElementById('unit-price-list-box');
+      box.innerHTML = appState.unitPrices.map((u, idx) => `
+        <div class="grid grid-cols-12 gap-1.5 items-center bg-slate-50 p-2 rounded-xl border border-slate-200">
+          <input type="text" value="${u.name}" data-up-idx="${idx}" data-field="name" class="col-span-6 px-2 py-1.5 border border-slate-300 rounded-lg font-bold" />
+          <input type="number" value="${u.pricePerSqm}" step="1000" data-up-idx="${idx}" data-field="pricePerSqm" placeholder="㎡당 단가" class="col-span-3 px-2 py-1.5 border border-slate-300 rounded-lg text-right" />
+          <input type="number" value="${u.minPrice}" step="5000" data-up-idx="${idx}" data-field="minPrice" placeholder="최소금액" class="col-span-2 px-2 py-1.5 border border-slate-300 rounded-lg text-right" />
+          <button onclick="removeUnitPriceRow(${idx})" class="col-span-1 text-rose-500 font-bold text-center">✕</button>
+        </div>
+      `).join('');
+      document.getElementById('unit-price-modal').classList.remove('hidden');
+    }
+
+    function addNewUnitPriceRow() {
+      appState.unitPrices.push({ id: 'u_' + Date.now(), name: '신규 재질', pricePerSqm: 50000, minPrice: 30000 });
+      openUnitPriceModal();
+    }
+
+    function removeUnitPriceRow(idx) {
+      appState.unitPrices.splice(idx, 1);
+      openUnitPriceModal();
+    }
+
+    function saveUnitPrices() {
+      document.querySelectorAll('#unit-price-list-box input').forEach(inp => {
+        const idx = Number(inp.dataset.upIdx);
+        const field = inp.dataset.field;
+        if (appState.unitPrices[idx]) {
+          appState.unitPrices[idx][field] = field === 'name' ? inp.value.trim() : Number(inp.value) || 0;
+        }
+      });
+      saveState();
+      renderCalcMaterialDropdown();
+      closeModal('unit-price-modal');
+      showToast('단가표가 저장되었습니다.');
+    }
+
+    function initNewQuote() {
+      const today = getTodayStr();
+      const prefix = 'EST-' + today.replace(/-/g, '') + '-';
+      const sameDayCount = appState.quotes.filter(q => q.estNo.startsWith(prefix)).length;
+      const newNo = prefix + String(sameDayCount + 1).padStart(2, '0');
+
+      document.getElementById('q-estNo').value = newNo;
+      document.getElementById('q-date').value = today;
+      document.getElementById('q-clientName').value = '';
+      document.getElementById('q-clientPhone').value = '';
+      document.getElementById('q-payType').value = '세금계산서 발행';
+      document.getElementById('q-workDate').value = '';
+      document.getElementById('q-assignee').value = '';
+
+      quoteFormItems = [
+        { mmdd: getTodayMMDD(), name: '', spec: '', qty: 1, price: 0 }
+      ];
+      renderQuoteItemRows();
+      showToast(`새 견적서(${newNo}) 작성이 준비되었습니다.`);
+    }
+
+    function addQuoteItemRow() {
+      const dateVal = document.getElementById('q-date').value || getTodayStr();
+      quoteFormItems.push({
+        mmdd: dateVal.slice(5).replace('-', '/'),
+        name: '',
+        spec: '',
+        qty: 1,
+        price: 0
+      });
+      renderQuoteItemRows();
+    }
+
+    function removeQuoteItemRow(idx) {
+      quoteFormItems.splice(idx, 1);
+      if (quoteFormItems.length === 0) addQuoteItemRow();
+      else renderQuoteItemRows();
+    }
+
+    function renderQuoteItemRows() {
+      const box = document.getElementById('quote-items-container');
+      box.innerHTML = quoteFormItems.map((it, idx) => `
+        <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+          <div class="flex items-center gap-2">
+            <input type="text" value="${it.mmdd}" onchange="quoteFormItems[${idx}].mmdd=this.value" placeholder="MM/DD" class="w-16 px-2 py-1.5 border border-slate-300 rounded-lg text-xs font-mono text-center bg-white" />
+            <input type="text" value="${it.name}" onchange="quoteFormItems[${idx}].name=this.value" placeholder="품목명을 넓게 입력하세요 (예: 전면 LED 채널간판)" class="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-bold bg-white" />
+            <button onclick="removeQuoteItemRow(${idx})" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-1.5">✕</button>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <input type="text" value="${it.spec}" onchange="quoteFormItems[${idx}].spec=this.value" placeholder="규격 (예: 3000x800)" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            <input type="number" value="${it.qty}" min="1" onchange="quoteFormItems[${idx}].qty=Number(this.value)||0; recalcQuoteTotals();" placeholder="수량" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-right bg-white font-semibold" />
+            <input type="number" value="${it.price}" step="1000" onchange="quoteFormItems[${idx}].price=Number(this.value)||0; recalcQuoteTotals();" placeholder="단가(원)" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-right bg-white font-semibold" />
+          </div>
+        </div>
+      `).join('');
+      recalcQuoteTotals();
+    }
+
+    function onPayTypeChange() {
+      recalcQuoteTotals();
+    }
+
+    function recalcQuoteTotals() {
+      const payType = document.getElementById('q-payType').value;
+      const vatEnabled = payType !== '현금결제(미발급)';
+      let supply = 0;
+      quoteFormItems.forEach(it => {
+        supply += Math.round((Number(it.qty) || 0) * (Number(it.price) || 0));
+      });
+      const tax = vatEnabled ? Math.round(supply * 0.1) : 0;
+      document.getElementById('q-sum-supply').textContent = fmtNum(supply) + '원';
+      document.getElementById('q-sum-tax').textContent = fmtNum(tax) + '원';
+      document.getElementById('q-sum-total').textContent = fmtNum(supply + tax) + '원';
+    }
+
+    function onQuoteClientChange() {
+      const name = document.getElementById('q-clientName').value.trim();
+      const found = appState.clients.find(c => c.name === name);
+      if (found && found.phone) {
+        document.getElementById('q-clientPhone').value = found.phone;
+      }
+    }
+
+    function collectQuoteForm() {
+      const payType = document.getElementById('q-payType').value;
+      const vatEnabled = payType !== '현금결제(미발급)';
+      const validItems = quoteFormItems.filter(it => (it.name || '').trim() !== '');
+      return {
+        estNo: document.getElementById('q-estNo').value.trim(),
+        date: document.getElementById('q-date').value || getTodayStr(),
+        clientName: document.getElementById('q-clientName').value.trim(),
+        clientPhone: document.getElementById('q-clientPhone').value.trim(),
+        payType,
+        vatEnabled,
+        workDate: document.getElementById('q-workDate').value,
+        assignee: document.getElementById('q-assignee').value.trim(),
+        items: validItems
+      };
+    }
+
+    function saveQuoteOnly() {
+      const data = collectQuoteForm();
+      if (!data.clientName) { showToast('거래처명을 입력해 주세요.', 'warn'); return; }
+      if (data.items.length === 0) { showToast('품목을 최소 1개 이상 입력해 주세요.', 'warn'); return; }
+
+      upsertClientDB(data.clientName, data.clientPhone);
+
+      const idx = appState.quotes.findIndex(q => q.estNo === data.estNo);
+      const record = { ...data, status: idx >= 0 ? appState.quotes[idx].status : '견적중' };
+      if (idx >= 0) appState.quotes[idx] = record;
+      else appState.quotes.unshift(record);
+
+      saveState();
+      renderQuoteList();
+      showToast(`견적서(${data.estNo})가 저장되었습니다.`);
+    }
+
+    function confirmQuoteToSales() {
+      const data = collectQuoteForm();
+      if (!data.clientName) { showToast('거래처명을 입력해 주세요.', 'warn'); return; }
+      if (data.items.length === 0) { showToast('품목을 최소 1개 이상 입력해 주세요.', 'warn'); return; }
+
+      upsertClientDB(data.clientName, data.clientPhone);
+
+      const idx = appState.quotes.findIndex(q => q.estNo === data.estNo);
+      const record = { ...data, status: '확정' };
+      if (idx >= 0) appState.quotes[idx] = record;
+      else appState.quotes.unshift(record);
+
+      let sumSupply = 0;
+      data.items.forEach(it => { sumSupply += Math.round(it.qty * it.price); });
+      const sumTax = data.vatEnabled ? Math.round(sumSupply * 0.1) : 0;
+      const summaryItem = data.items.length > 1
+        ? `${data.items[0].name} 외 ${data.items.length - 1}건`
+        : data.items[0].name;
+
+      const existingSaleIdx = appState.sales.findIndex(s => s.estNo === data.estNo);
+      const saleObj = {
+        id: existingSaleIdx >= 0 ? appState.sales[existingSaleIdx].id : 'sal_' + Date.now(),
+        date: data.date,
+        clientName: data.clientName,
+        item: summaryItem,
+        spec: '1식',
+        qty: 1,
+        price: sumSupply,
+        supply: sumSupply,
+        tax: sumTax,
+        total: sumSupply + sumTax,
+        paid: existingSaleIdx >= 0 ? appState.sales[existingSaleIdx].paid : 0,
+        payType: data.payType,
+        proof: data.vatEnabled ? '세금계산서 발행' : '세금계산서 미발행',
+        estNo: data.estNo
+      };
+      if (existingSaleIdx >= 0) appState.sales[existingSaleIdx] = saleObj;
+      else appState.sales.unshift(saleObj);
+
+      if (data.workDate) {
+        appState.schedules.push({
+          id: 'sch_' + Date.now(),
+          date: data.workDate,
+          time: '09:30',
+          type: '현장시공',
+          assignee: data.assignee || '현장 담당자',
+          clientName: data.clientName,
+          memo: `[견적확정] ${summaryItem}`,
+          status: '제작중'
+        });
+      }
+
+      saveState();
+      renderQuoteList();
+      showToast('견적 확정 완료! 매출DB 및 작업일정에 자동 반영되었습니다.');
+    }
+
+    function renderQuoteList() {
+      const kw = (document.getElementById('quote-search-input')?.value || '').trim().toLowerCase();
+      const filtered = appState.quotes.filter(q => {
+        const itemNames = q.items.map(i => i.name).join(' ').toLowerCase();
+        return !kw || q.clientName.toLowerCase().includes(kw) || q.estNo.toLowerCase().includes(kw) || itemNames.includes(kw);
+      });
+
+      const box = document.getElementById('quote-saved-list');
+      if (!box) return;
+      if (filtered.length === 0) {
+        box.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">저장된 견적서가 없습니다.</div>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(q => {
+        const sum = q.items.reduce((acc, it) => acc + it.qty * it.price, 0);
+        const first = q.items[0]?.name || '품목 없음';
+        const label = q.items.length > 1 ? `${first} 외 ${q.items.length - 1}건` : first;
+        return `
+          <div onclick="loadQuoteIntoEditor('${q.estNo}')" class="p-3 rounded-xl border border-slate-200 hover:border-[#1B365D] bg-slate-50/60 hover:bg-blue-50/40 cursor-pointer transition space-y-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-mono font-bold text-[#1B365D]">${q.estNo}</span>
+              <span class="px-2 py-0.5 rounded-full font-bold ${q.status === '확정' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${q.status}</span>
+            </div>
+            <div class="font-bold text-sm text-slate-900">${q.clientName}</div>
+            <div class="flex items-center justify-between text-xs text-slate-600">
+              <span class="truncate pr-2">${label}</span>
+              <span class="font-bold text-slate-900 shrink-0">${fmtNum(sum)}원</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadQuoteIntoEditor(estNo) {
+      const q = appState.quotes.find(x => x.estNo === estNo);
+      if (!q) return;
+      document.getElementById('q-estNo').value = q.estNo;
+      document.getElementById('q-date').value = q.date;
+      document.getElementById('q-clientName').value = q.clientName;
+      document.getElementById('q-clientPhone').value = q.clientPhone || '';
+      document.getElementById('q-payType').value = q.payType || '세금계산서 발행';
+      document.getElementById('q-workDate').value = q.workDate || '';
+      document.getElementById('q-assignee').value = q.assignee || '';
+      quoteFormItems = JSON.parse(JSON.stringify(q.items));
+      renderQuoteItemRows();
+    }
+
+    function upsertClientDB(name, phone) {
+      name = (name || '').trim();
+      if (!name) return;
+      const existing = appState.clients.find(c => c.name === name);
+      if (!existing) {
+        appState.clients.push({
+          id: 'c_' + Date.now(),
+          name,
+          bizNo: '',
+          ceo: '',
+          phone: phone || '',
+          address: ''
+        });
+        appState.clients.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      } else if (phone && !existing.phone) {
+        existing.phone = phone;
+      }
+      renderClientDatalist();
+    }
+
+    function renderClientDatalist() {
+      const dl = document.getElementById('client-datalist');
+      if (!dl) return;
+      dl.innerHTML = appState.clients.map(c => `<option value="${c.name}">`).join('');
+    }
+
+    // =========================================================================
+    // 6. 공식 견적서 / 거래명세서 HTML 렌더링 + 직인(도장) 커스터마이징
+    // =========================================================================
+    function renderStampHtml(extraClass = 'absolute -top-2 right-1') {
+      const st = appState.customStamp || { url: '', size: 50 };
+      const sz = st.size || 50;
+      if (st.url) {
+        return `<img src="${st.url}" alt="직인" style="width:${sz}px;height:${sz}px;object-fit:contain;pointer-events:none;user-select:none;" class="${extraClass}" />`;
+      }
+      return `
+        <div class="official-stamp ${extraClass}" style="width:${sz}px;height:${sz}px;">
+          <span>디자인</span>
+          <span>신화인</span>
+        </div>
+      `;
+    }
+
+    function openStampModal() {
+      const st = appState.customStamp || { url: '', size: 50 };
+      document.getElementById('stamp-size-range').value = st.size || 50;
+      document.getElementById('stamp-size-label').textContent = (st.size || 50) + 'px';
+      document.getElementById('stamp-preview-box').innerHTML = renderStampHtml('');
+      document.getElementById('stamp-modal').classList.remove('hidden');
+    }
+
+    function updateStampSizePreview(val) {
+      const sz = Number(val) || 50;
+      if (!appState.customStamp) appState.customStamp = { url: '', size: sz };
+      appState.customStamp.size = sz;
+      document.getElementById('stamp-size-label').textContent = sz + 'px';
+      document.getElementById('stamp-preview-box').innerHTML = renderStampHtml('');
+      saveState();
+      if (currentTab === 'statement') renderStatement();
+    }
+
+    function handleStampFileUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const removeWhite = document.getElementById('stamp-remove-white').checked;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxDim = 240;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+
+          if (removeWhite) {
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const d = imgData.data;
+            for (let i = 0; i < d.length; i += 4) {
+              if (d[i] > 215 && d[i + 1] > 215 && d[i + 2] > 215) {
+                d[i + 3] = 0;
+              }
+            }
+            ctx.putImageData(imgData, 0, 0);
+          }
+
+          if (!appState.customStamp) appState.customStamp = { url: '', size: 50 };
+          appState.customStamp.url = canvas.toDataURL('image/png');
+          saveState();
+          document.getElementById('stamp-preview-box').innerHTML = renderStampHtml('');
+          if (currentTab === 'statement') renderStatement();
+          showToast('직인 도장 이미지가 적용되었습니다!');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetCustomStamp() {
+      appState.customStamp = { url: '', size: 50 };
+      saveState();
+      document.getElementById('stamp-file-input').value = '';
+      document.getElementById('stamp-size-range').value = 50;
+      document.getElementById('stamp-size-label').textContent = '50px';
+      document.getElementById('stamp-preview-box').innerHTML = renderStampHtml('');
+      if (currentTab === 'statement') renderStatement();
+      showToast('기본 직인으로 복구되었습니다.', 'info');
+    }
+
+    function buildOfficialDocumentHtml(options) {
+      const { docTitle, docDate, clientName, clientPhone, items, vatEnabled, showAccount } = options;
+      const co = appState.companyInfo || DEFAULT_DATA.companyInfo;
+      let sumSupply = 0;
+      let sumTax = 0;
+      items.forEach(it => {
+        const s = Math.round((Number(it.qty) || 0) * (Number(it.price) || 0));
+        const t = vatEnabled ? Math.round(s * 0.1) : 0;
+        sumSupply += s;
+        sumTax += t;
+      });
+      const grandTotal = sumSupply + sumTax;
+      const korTotal = numberToKorean(grandTotal);
+
+      const minRows = 16;
+      const rowCount = Math.max(minRows, items.length);
+      let rowsHtml = '';
+
+      for (let i = 0; i < rowCount; i++) {
+        const it = items[i];
+        if (it) {
+          const s = Math.round(it.qty * it.price);
+          const t = vatEnabled ? Math.round(s * 0.1) : 0;
+          const mmdd = it.mmdd || (it.date ? it.date.slice(5).replace('-', '/') : '');
+          rowsHtml += `
+            <tr>
+              <td class="text-center font-mono">${mmdd}</td>
+              <td class="font-medium">${it.name}</td>
+              <td class="text-center">${it.spec || ''}</td>
+              <td class="text-right">${fmtNum(it.qty)}</td>
+              <td class="text-right">${fmtNum(it.price)}</td>
+              <td class="text-right font-semibold">${fmtNum(s)}</td>
+              <td class="text-right">${fmtNum(t)}</td>
+            </tr>
+          `;
+        } else {
+          rowsHtml += `
+            <tr class="h-6">
+              <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td>
+            </tr>
+          `;
+        }
+      }
+
+      return `
+        <div class="space-y-4">
+          <div class="text-center border-b-2 border-[#1B365D] pb-2">
+            <h1 class="text-2xl font-black tracking-[0.35em] navy-text">${docTitle}</h1>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch">
+            <div class="sm:col-span-5 flex flex-col justify-between border border-[#1B365D] p-3 bg-slate-50/50">
+              <div class="space-y-2 text-xs">
+                <div class="flex justify-between border-b border-slate-300 pb-1">
+                  <span class="font-bold text-slate-600">일 자 :</span>
+                  <span class="font-semibold">${docDate}</span>
+                </div>
+                <div class="flex justify-between items-baseline border-b border-slate-300 pb-1.5">
+                  <span class="font-bold text-slate-600">수 신 :</span>
+                  <span class="text-base font-black text-slate-900">${clientName} <span class="text-xs font-normal">귀하</span></span>
+                </div>
+                <div class="flex justify-between pb-1">
+                  <span class="font-bold text-slate-600">연락처 :</span>
+                  <span>${clientPhone || '-'}</span>
+                </div>
+              </div>
+              <div class="text-[11px] text-slate-600 pt-2">아래와 같이 ${docTitle === '견 적 서' ? '견적' : '공급'}합니다.</div>
+            </div>
+
+            <div class="sm:col-span-7 relative">
+              <table class="supplier-table h-full">
+                <tr>
+                  <th rowspan="4" class="w-7 leading-tight">공<br>급<br>자</th>
+                  <th class="w-20">등록번호</th>
+                  <td colspan="3" class="font-bold text-sm tracking-wider">${co.bizNo}</td>
+                </tr>
+                <tr>
+                  <th>상 호</th>
+                  <td class="font-bold">${co.companyName}</td>
+                  <th class="w-16">성 명</th>
+                  <td class="font-bold relative">
+                    ${co.ceoName} (인)
+                    ${renderStampHtml('absolute -top-2 right-1')}
+                  </td>
+                </tr>
+                <tr>
+                  <th>주 소</th>
+                  <td colspan="3">${co.address}</td>
+                </tr>
+                <tr>
+                  <th>업 태</th>
+                  <td>${co.bizType}</td>
+                  <th>종 목</th>
+                  <td>${co.bizItem}</td>
+                </tr>
+              </table>
+            </div>
+          </div>
+
+          <div class="border-2 border-[#1B365D] bg-[#f4f7fb] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-xs sm:text-sm navy-text">합계금액 (${vatEnabled ? '부가세 포함' : '부가세 없음'})</span>
+            <span class="font-black text-sm sm:text-base text-slate-900">일금 ${korTotal}원정 ( ₩ ${fmtNum(grandTotal)} )</span>
+          </div>
+
+          <table class="doc-table">
+            <thead>
+              <tr>
+                <th class="w-14">월/일</th>
+                <th>품 목</th>
+                <th class="w-28">규 격</th>
+                <th class="w-12">수 량</th>
+                <th class="w-24">단 가</th>
+                <th class="w-24">공급가액</th>
+                <th class="w-20">세 액</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+            <tfoot>
+              <tr class="bg-[#e8eef5] font-bold">
+                <td colspan="5" class="text-center navy-text tracking-widest">소 계</td>
+                <td class="text-right navy-text">${fmtNum(sumSupply)}</td>
+                <td class="text-right navy-text">${fmtNum(sumTax)}</td>
+              </tr>
+            </tfoot>
+          </table>
+
+          ${showAccount ? `
+          <div class="border border-[#1B365D] bg-slate-50 px-3 py-2 text-xs flex flex-wrap justify-between gap-2">
+            <span><strong class="navy-text">입금계좌 :</strong> <strong>${co.bankAccount}</strong></span>
+            <span class="text-slate-500">문의: ${co.companyName} 대표 ${co.ceoName}</span>
+          </div>` : ''}
+        </div>
+      `;
+    }
+
+    function openCustomerDocModal() {
+      const data = collectQuoteForm();
+      if (!data.clientName) { showToast('거래처명을 먼저 입력해 주세요.', 'warn'); return; }
+      if (data.items.length === 0) { showToast('견적 품목을 최소 1개 이상 입력해 주세요.', 'warn'); return; }
+
+      const html = buildOfficialDocumentHtml({
+        docTitle: '견 적 서',
+        docDate: data.date,
+        clientName: data.clientName,
+        clientPhone: data.clientPhone,
+        items: data.items,
+        vatEnabled: data.vatEnabled,
+        showAccount: true
+      });
+      document.getElementById('customer-quote-paper').innerHTML = html;
+      document.getElementById('customer-doc-modal').classList.remove('hidden');
+    }
+
+    function printCustomerQuote() {
+      const printArea = document.getElementById('print-area');
+      printArea.innerHTML = document.getElementById('customer-quote-paper').innerHTML;
+      window.print();
+    }
+
+    async function downloadElementAsPng(elementId, prefix) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      showToast('고화질 PNG 이미지를 생성 중입니다...', 'info');
+      try {
+        const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+        const link = document.createElement('a');
+        const cName = (prefix === '견적서'
+          ? document.getElementById('q-clientName').value
+          : document.getElementById('stmt-client').value) || '고객';
+        link.download = `${prefix}_${cName}_${getTodayStr().replace(/-/g, '')}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('PNG 이미지가 다운로드되었습니다.');
+      } catch (err) {
+        showToast('이미지 저장 중 오류가 발생했습니다.', 'warn');
+      }
+    }
+
+    // =========================================================================
+    // 7. TAB 3: 업체별 시안 & 시공사진 보드
+    // =========================================================================
+    function renderProjectList() {
+      const kw = (document.getElementById('project-search').value || '').trim().toLowerCase();
+      const list = appState.projects.filter(p =>
+        !kw || p.clientName.toLowerCase().includes(kw) || p.title.toLowerCase().includes(kw) || p.spec.toLowerCase().includes(kw)
+      );
+
+      const box = document.getElementById('project-card-list');
+      if (list.length === 0) {
+        box.innerHTML = `<div class="bg-white rounded-xl p-6 text-center text-xs text-slate-400 border border-slate-200">등록된 현장 폴더가 없습니다.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(p => {
+        const totalPhotos = (p.photos.site?.length || 0) + (p.photos.draft?.length || 0) + (p.photos.done?.length || 0);
+        const active = p.id === selectedProjectId;
+        return `
+          <div onclick="selectedProjectId='${p.id}'; renderProjectList(); renderProjectDetail();" class="p-3.5 rounded-2xl border cursor-pointer transition ${active ? 'bg-[#1B365D] text-white border-[#1B365D] shadow-md' : 'bg-white text-slate-800 border-slate-200 hover:border-[#1B365D]'}">
+            <div class="flex items-center justify-between text-[11px] ${active ? 'text-blue-200' : 'text-slate-400'}">
+              <span>${p.updatedAt}</span>
+              <span class="px-2 py-0.5 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'} font-bold">사진 ${totalPhotos}장</span>
+            </div>
+            <div class="font-bold text-sm mt-1">${p.clientName}</div>
+            <div class="text-xs mt-0.5 ${active ? 'text-blue-100' : 'text-slate-600'}">${p.title}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderProjectDetail() {
+      const panel = document.getElementById('project-detail-panel');
+      const prj = appState.projects.find(p => p.id === selectedProjectId);
+      if (!prj) {
+        panel.innerHTML = `<div class="py-16 text-center text-sm text-slate-400">좌측에서 현장 폴더를 선택하거나 새로 추가해 주세요.</div>`;
+        return;
+      }
+
+      const categories = [
+        { key: 'site', label: '📏 실측/현장', count: prj.photos.site.length },
+        { key: 'draft', label: '🎨 시안 이미지', count: prj.photos.draft.length },
+        { key: 'done', label: '✅ 시공완료', count: prj.photos.done.length }
+      ];
+
+      const photos = prj.photos[activePhotoCategory] || [];
+
+      panel.innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <div class="text-xs font-bold text-[#1B365D]">${prj.clientName}</div>
+            <h3 class="text-lg font-black text-slate-900">${prj.title}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">사양/규격: ${prj.spec || '-'}</p>
+          </div>
+          <label class="navy-bg hover:opacity-95 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer shadow-sm flex items-center gap-1.5">
+            <span>📷</span><span>사진/시안 올리기</span>
+            <input type="file" accept="image/*" multiple onchange="handleProjectPhotoUpload(event, '${prj.id}', '${activePhotoCategory}')" class="hidden" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1.5 rounded-xl">
+          ${categories.map(cat => `
+            <button onclick="activePhotoCategory='${cat.key}'; renderProjectDetail();" class="py-2 px-1.5 rounded-lg text-xs font-bold transition ${activePhotoCategory === cat.key ? 'bg-white text-[#1B365D] shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+              ${cat.label} (${cat.count})
+            </button>
+          `).join('')}
+        </div>
+
+        ${photos.length === 0 ? `
+          <div class="border-2 border-dashed border-slate-200 rounded-2xl py-12 text-center space-y-2">
+            <div class="text-3xl">🖼️</div>
+            <div class="text-sm font-semibold text-slate-600">등록된 이미지가 없습니다.</div>
+            <div class="text-xs text-slate-400">우측 상단 [사진/시안 올리기]를 눌러 휴대폰 촬영 사진이나 시안을 첨부하세요.</div>
+          </div>
+        ` : `
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+            ${photos.map(ph => `
+              <div class="group rounded-xl border border-slate-200 overflow-hidden bg-slate-50 shadow-sm flex flex-col">
+                <div onclick="openLightbox('${ph.url}', '${ph.caption}')" class="aspect-[4/3] bg-slate-200 overflow-hidden cursor-zoom-in relative">
+                  <img src="${ph.url}" alt="${ph.caption}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                </div>
+                <div class="p-2.5 flex items-center justify-between gap-2 bg-white">
+                  <input type="text" value="${ph.caption}" onchange="updatePhotoCaption('${prj.id}', '${activePhotoCategory}', '${ph.id}', this.value)" class="text-xs font-medium text-slate-800 w-full bg-transparent border-b border-transparent focus:border-[#1B365D] focus:outline-none" />
+                  <button onclick="deleteProjectPhoto('${prj.id}', '${activePhotoCategory}', '${ph.id}')" class="text-slate-400 hover:text-rose-600 text-xs shrink-0">삭제</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      `;
+    }
+
+    function handleProjectPhotoUpload(event, projectId, category) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+      const prj = appState.projects.find(p => p.id === projectId);
+      if (!prj) return;
+
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const img = new Image();
+          img.onload = function() {
+            const canvas = document.createElement('canvas');
+            const maxDim = 900;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const compressedUrl = canvas.toDataURL('image/jpeg', 0.78);
+
+            prj.photos[category].push({
+              id: 'ph_' + Date.now() + Math.random().toString(36).slice(2, 6),
+              caption: file.name.replace(/\.[^/.]+$/, ''),
+              url: compressedUrl
+            });
+            prj.updatedAt = getTodayStr();
+            saveState();
+            renderProjectList();
+            renderProjectDetail();
+            showToast('이미지가 현장 폴더에 업로드되었습니다.');
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function updatePhotoCaption(projectId, category, photoId, newCaption) {
+      const prj = appState.projects.find(p => p.id === projectId);
+      const ph = prj?.photos[category]?.find(x => x.id === photoId);
+      if (ph) { ph.caption = newCaption; saveState(); }
+    }
+
+    function deleteProjectPhoto(projectId, category, photoId) {
+      const prj = appState.projects.find(p => p.id === projectId);
+      if (!prj) return;
+      prj.photos[category] = prj.photos[category].filter(x => x.id !== photoId);
+      saveState();
+      renderProjectList();
+      renderProjectDetail();
+      showToast('이미지가 삭제되었습니다.', 'warn');
+    }
+
+    function openNewProjectModal() {
+      renderClientDatalist();
+      document.getElementById('prj-client').value = '';
+      document.getElementById('prj-title').value = '';
+      document.getElementById('prj-spec').value = '';
+      document.getElementById('project-modal').classList.remove('hidden');
+    }
+
+    function createNewProject() {
+      const clientName = document.getElementById('prj-client').value.trim();
+      const title = document.getElementById('prj-title').value.trim();
+      const spec = document.getElementById('prj-spec').value.trim();
+      if (!clientName || !title) { showToast('거래처명과 공사 건명을 입력해 주세요.', 'warn'); return; }
+
+      upsertClientDB(clientName, '');
+      const newPrj = {
+        id: 'p_' + Date.now(),
+        clientName,
+        title,
+        spec,
+        updatedAt: getTodayStr(),
+        photos: { site: [], draft: [], done: [] }
+      };
+      appState.projects.unshift(newPrj);
+      selectedProjectId = newPrj.id;
+      saveState();
+      closeModal('project-modal');
+      renderProjectList();
+      renderProjectDetail();
+      showToast('새 현장/시안 폴더가 생성되었습니다.');
+    }
+
+    function openLightbox(url, caption) {
+      document.getElementById('lightbox-img').src = url;
+      document.getElementById('lightbox-caption').textContent = caption;
+      document.getElementById('lightbox-modal').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 8. TAB 4: 거래처DB 관리
+    // =========================================================================
+    function renderClientDBTable() {
+      const kw = (document.getElementById('client-db-search').value || '').trim().toLowerCase();
+      const rows = appState.clients.filter(c =>
+        !kw || c.name.toLowerCase().includes(kw) || (c.phone || '').includes(kw) || (c.ceo || '').toLowerCase().includes(kw) || (c.address || '').toLowerCase().includes(kw)
+      );
+
+      document.getElementById('client-db-tbody').innerHTML = rows.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-bold text-slate-900">${c.name}</td>
+          <td class="py-2.5 px-3 font-mono text-xs">${c.bizNo || '-'}</td>
+          <td class="py-2.5 px-3">${c.ceo || '-'}</td>
+          <td class="py-2.5 px-3"><a href="tel:${c.phone}" class="text-blue-700 font-semibold hover:underline">${c.phone || '-'}</a></td>
+          <td class="py-2.5 px-3 text-slate-600">${c.address || '-'}</td>
+          <td class="py-2.5 px-3 text-center">
+            <button onclick="deleteClient('${c.id}')" class="text-xs text-slate-400 hover:text-rose-600">삭제</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openClientModal() {
+      document.getElementById('cli-name').value = '';
+      document.getElementById('cli-bizNo').value = '';
+      document.getElementById('cli-ceo').value = '';
+      document.getElementById('cli-phone').value = '';
+      document.getElementById('cli-address').value = '';
+      document.getElementById('client-modal').classList.remove('hidden');
+    }
+
+    function saveNewClient() {
+      const name = document.getElementById('cli-name').value.trim();
+      if (!name) { showToast('거래처명을 입력해 주세요.', 'warn'); return; }
+      appState.clients.push({
+        id: 'c_' + Date.now(),
+        name,
+        bizNo: document.getElementById('cli-bizNo').value.trim(),
+        ceo: document.getElementById('cli-ceo').value.trim(),
+        phone: document.getElementById('cli-phone').value.trim(),
+        address: document.getElementById('cli-address').value.trim()
+      });
+      appState.clients.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      saveState();
+      closeModal('client-modal');
+      renderClientDBTable();
+      renderClientDatalist();
+      showToast('새 거래처가 등록되었습니다.');
+    }
+
+    function deleteClient(id) {
+      appState.clients = appState.clients.filter(c => c.id !== id);
+      saveState();
+      renderClientDBTable();
+      renderClientDatalist();
+      showToast('거래처가 삭제되었습니다.', 'warn');
+    }
+
+    // =========================================================================
+    // 9. TAB 5 & 6 (대표님 전용 🔒): 거래명세서 발행 & 매출DB/미수금
+    // =========================================================================
+    function populateStatementClients() {
+      const sel = document.getElementById('stmt-client');
+      const prev = sel.value;
+      const names = [...new Set([
+        ...appState.sales.map(s => s.clientName),
+        ...appState.clients.map(c => c.name)
+      ])];
+      sel.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+      if (prev && names.includes(prev)) sel.value = prev;
+      renderStmtMonthCheckboxes();
+    }
+
+    function renderStmtMonthCheckboxes() {
+      const box = document.getElementById('stmt-month-checkboxes');
+      let html = '';
+      for (let m = 1; m <= 12; m++) {
+        const checked = stmtSelectedMonths.includes(m);
+        html += `
+          <button onclick="toggleStmtMonth(${m})" class="py-1.5 rounded-lg text-xs font-bold border transition ${checked ? 'navy-bg text-white border-[#1B365D]' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">
+            ${m}월
+          </button>
+        `;
+      }
+      box.innerHTML = html;
+    }
+
+    function toggleStmtMonth(m) {
+      if (stmtSelectedMonths.includes(m)) {
+        if (stmtSelectedMonths.length > 1) stmtSelectedMonths = stmtSelectedMonths.filter(x => x !== m);
+      } else {
+        stmtSelectedMonths.push(m);
+        stmtSelectedMonths.sort((a, b) => a - b);
+      }
+      renderStmtMonthCheckboxes();
+      renderStatement();
+    }
+
+    function selectAllStmtMonths() {
+      stmtSelectedMonths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+      renderStmtMonthCheckboxes();
+      renderStatement();
+    }
+
+    function selectQuarterStmtMonths() {
+      stmtSelectedMonths = [10, 11, 12];
+      renderStmtMonthCheckboxes();
+      renderStatement();
+    }
+
+    function selectCurrentStmtMonth() {
+      stmtSelectedMonths = [1];
+      renderStmtMonthCheckboxes();
+      renderStatement();
+    }
+
+    function renderStatement() {
+      const clientName = document.getElementById('stmt-client').value;
+      const year = document.getElementById('stmt-year').value;
+      const clientInfo = appState.clients.find(c => c.name === clientName);
+
+      const matched = appState.sales.filter(s => {
+        if (s.clientName !== clientName) return false;
+        const [y, m] = s.date.split('-');
+        return y === year && stmtSelectedMonths.includes(Number(m));
+      });
+
+      const items = matched.map(s => ({
+        mmdd: s.date.slice(5).replace('-', '/'),
+        name: s.item,
+        spec: s.spec || '1식',
+        qty: s.qty || 1,
+        price: s.price || s.supply
+      }));
+
+      const hasTax = matched.some(s => (Number(s.tax) || 0) > 0);
+      const monthLabel = stmtSelectedMonths.length === 12
+        ? `${year}년 전체`
+        : `${year}년 ${stmtSelectedMonths.join(', ')}월`;
+
+      document.getElementById('statement-render-target').innerHTML = buildOfficialDocumentHtml({
+        docTitle: '거 래 명 세 서',
+        docDate: monthLabel,
+        clientName: clientName || '거래처 미선택',
+        clientPhone: clientInfo?.phone || '',
+        items,
+        vatEnabled: matched.length === 0 ? true : hasTax,
+        showAccount: true
+      });
+    }
+
+    function renderOwnerSalesKpis() {
+      const janSupply = appState.sales.filter(s => s.date.startsWith('2027-01')).reduce((a, s) => a + (Number(s.supply) || 0), 0);
+      const totalSupply = appState.sales.reduce((a, s) => a + (Number(s.supply) || 0), 0);
+      const totalUnpaid = appState.sales.reduce((a, s) => a + Math.max(0, (Number(s.total) || 0) - (Number(s.paid) || 0)), 0);
+      const unissuedCnt = appState.sales.filter(s => s.proof !== '세금계산서 발행').length;
+
+      document.getElementById('owner-sales-kpis').innerHTML = `
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-bold text-slate-500">이번 달 매출 (VAT별도)</div>
+          <div class="mt-1 text-lg sm:text-xl font-black navy-text">${fmtNum(janSupply)}원</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-bold text-slate-500">누적 전체 매출</div>
+          <div class="mt-1 text-lg sm:text-xl font-black text-slate-900">${fmtNum(totalSupply)}원</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-bold text-rose-600">미수금 잔액</div>
+          <div class="mt-1 text-lg sm:text-xl font-black text-rose-600">${fmtNum(totalUnpaid)}원</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-bold text-amber-600">계산서 미발행 건수</div>
+          <div class="mt-1 text-lg sm:text-xl font-black text-amber-600">${unissuedCnt}건</div>
+        </div>
+      `;
+    }
+
+    function setSalesFilter(f) {
+      salesFilter = f;
+      renderSalesTable();
+    }
+
+    function renderSalesTable() {
+      const kw = (document.getElementById('sales-search').value || '').trim().toLowerCase();
+      const rows = appState.sales.filter(s => {
+        const balance = Math.max(0, (Number(s.total) || 0) - (Number(s.paid) || 0));
+        if (salesFilter === '미수금' && balance <= 0) return false;
+        if (salesFilter === '미발행' && s.proof === '세금계산서 발행') return false;
+        if (kw && !s.clientName.toLowerCase().includes(kw) && !s.item.toLowerCase().includes(kw) && !(s.estNo || '').toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('sales-tbody');
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-xs text-slate-400">해당 조건의 매출 내역이 없습니다.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(s => {
+        const balance = Math.max(0, (Number(s.total) || 0) - (Number(s.paid) || 0));
+        let statusText = '입금완료';
+        let statusCls = 'bg-emerald-100 text-emerald-800';
+        if (balance > 0 && (Number(s.paid) || 0) > 0) {
+          statusText = '선입금(잔금)';
+          statusCls = 'bg-amber-100 text-amber-800';
+        } else if (balance > 0) {
+          statusText = '미입금';
+          statusCls = 'bg-rose-100 text-rose-800';
+        }
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-mono text-xs">${s.date.slice(5).replace('-', '/')}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-900">${s.clientName}</td>
+            <td class="py-2.5 px-3 text-slate-700">${s.item}</td>
+            <td class="py-2.5 px-3 text-right font-semibold">${fmtNum(s.total)}원</td>
+            <td class="py-2.5 px-3 text-right">
+              <input type="number" value="${s.paid}" step="10000" onchange="updateSalePaid('${s.id}', this.value)" class="w-24 px-2 py-1 text-right border border-slate-200 rounded text-xs font-semibold" />
+            </td>
+            <td class="py-2.5 px-3 text-right font-bold ${balance > 0 ? 'text-rose-600' : 'text-slate-400'}">${fmtNum(balance)}원</td>
+            <td class="py-2.5 px-3 text-center">
+              <button onclick="markSaleFullPaid('${s.id}')" class="px-2 py-0.5 rounded-full text-[11px] font-bold ${statusCls}">${statusText}</button>
+            </td>
+            <td class="py-2.5 px-3 text-center text-xs font-medium text-slate-700">${s.payType || '-'}</td>
+            <td class="py-2.5 px-3 text-center">
+              <button onclick="toggleSaleProof('${s.id}')" class="px-2 py-0.5 rounded text-[11px] border ${s.proof === '세금계산서 발행' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-slate-100 text-slate-600 border-slate-200'} font-medium">${s.proof}</button>
+            </td>
+            <td class="py-2.5 px-3 text-center font-mono text-[11px] text-[#1B365D] font-bold">${s.estNo || '-'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateSalePaid(id, val) {
+      const s = appState.sales.find(x => x.id === id);
+      if (!s) return;
+      s.paid = Math.max(0, Number(val) || 0);
+      saveState();
+      renderOwnerSalesKpis();
+      renderSalesTable();
+      showToast('입금액 및 잔금이 업데이트되었습니다.');
+    }
+
+    function markSaleFullPaid(id) {
+      const s = appState.sales.find(x => x.id === id);
+      if (!s) return;
+      s.paid = s.paid >= s.total ? 0 : s.total;
+      saveState();
+      renderOwnerSalesKpis();
+      renderSalesTable();
+    }
+
+    function toggleSaleProof(id) {
+      const s = appState.sales.find(x => x.id === id);
+      if (!s) return;
+      s.proof = s.proof === '세금계산서 발행' ? '세금계산서 미발행' : '세금계산서 발행';
+      saveState();
+      renderOwnerSalesKpis();
+      renderSalesTable();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function applyCompanyAndTabLabelsToUI() {
+      const co = appState.companyInfo || DEFAULT_DATA.companyInfo;
+      const labels = appState.tabLabels || DEFAULT_DATA.tabLabels;
+
+      const sideTitle = document.querySelector('aside h1');
+      if (sideTitle) sideTitle.textContent = co.companyName;
+      const sideLogo = document.querySelector('aside .w-9.h-9');
+      if (sideLogo) sideLogo.textContent = (co.companyName || '신').slice(0, 1);
+
+      const mobTitle = document.getElementById('mobile-brand-title');
+      if (mobTitle) mobTitle.textContent = co.companyName;
+      const mobLogo = document.getElementById('mobile-logo-char');
+      if (mobLogo) mobLogo.textContent = (co.companyName || '신').slice(0, 1);
+
+      const sideInfo = document.getElementById('sidebar-company-info');
+      if (sideInfo) {
+        sideInfo.innerHTML = `
+          <div class="font-semibold text-white">대표 ${co.ceoName} · ${co.bizNo}</div>
+          <div>${co.address}</div>
+        `;
+      }
+
+      Object.keys(labels).forEach(tabKey => {
+        const dBtn = document.querySelector(`#desktop-nav .nav-btn[data-tab="${tabKey}"]`);
+        if (dBtn) {
+          const spans = dBtn.querySelectorAll('span');
+          if (tabKey === 'statement' || tabKey === 'ledger') {
+            if (spans[2]) spans[2].textContent = labels[tabKey];
+          } else {
+            if (spans[1]) spans[1].textContent = labels[tabKey];
+          }
+        }
+        const mBtn = document.querySelector(`#mobile-nav .m-nav-btn[data-tab="${tabKey}"]`);
+        if (mBtn) {
+          const spans = mBtn.querySelectorAll('span');
+          if (spans[1]) {
+            const shortName = labels[tabKey].split('(')[0].trim().slice(0, 5);
+            spans[1].textContent = (tabKey === 'statement' || tabKey === 'ledger') ? shortName + '🔒' : shortName;
+          }
+        }
+      });
+
+      renderCustomNavMenu();
+    }
+
+    function renderCustomNavMenu() {
+      const cTabs = appState.customTabs || [];
+      const sec = document.getElementById('custom-tabs-nav-section');
+      const list = document.getElementById('custom-tabs-nav-list');
+      if (!sec || !list) return;
+
+      if (cTabs.length === 0) {
+        sec.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+      }
+
+      sec.classList.remove('hidden');
+      list.innerHTML = cTabs.map(t => {
+        const active = currentTab === 'custom' && currentCustomTabId === t.id;
+        return `
+          <button onclick="switchTab('custom', '${t.id}')" data-custom-id="${t.id}" class="${active ? 'custom-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition text-left bg-white text-[#1B365D] shadow' : 'custom-nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-left text-blue-100 hover:bg-white/10'}">
+            <span class="flex items-center gap-2.5 truncate"><span>${t.icon || '📌'}</span><span class="truncate">${t.label}</span></span>
+            ${t.ownerOnly ? `<span class="text-xs">${isOwnerMode ? '🔓' : '🔒'}</span>` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    let tempCustomTabsDraft = [];
+
+    function renderSettingsCustomTabsList() {
+      const box = document.getElementById('cfg-custom-tabs-list');
+      if (!box) return;
+      if (tempCustomTabsDraft.length === 0) {
+        box.innerHTML = `<div class="text-[11px] text-slate-500 text-center py-2">아직 추가된 새 탭이 없습니다. 우측 상단 [+ 새 탭 추가]를 눌러보세요.</div>`;
+        return;
+      }
+      box.innerHTML = tempCustomTabsDraft.map((t, idx) => `
+        <div class="grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-lg border border-amber-200">
+          <input type="text" value="${t.icon || '📌'}" maxlength="2" onchange="tempCustomTabsDraft[${idx}].icon=this.value" class="col-span-2 px-1.5 py-1 border border-slate-300 rounded text-center" title="아이콘" />
+          <input type="text" value="${t.label}" onchange="tempCustomTabsDraft[${idx}].label=this.value" placeholder="메뉴 이름" class="col-span-5 px-2 py-1 border border-slate-300 rounded font-bold" />
+          <label class="col-span-3 flex items-center gap-1 text-[11px] text-slate-700 cursor-pointer">
+            <input type="checkbox" ${t.ownerOnly ? 'checked' : ''} onchange="tempCustomTabsDraft[${idx}].ownerOnly=this.checked" />
+            <span>대표전용🔒</span>
+          </label>
+          <div class="col-span-2 flex justify-end gap-1">
+            <button onclick="moveCustomTabDraft(${idx}, -1)" class="px-1 text-slate-500 hover:text-slate-900" title="위로">▲</button>
+            <button onclick="removeCustomTabDraft(${idx})" class="px-1 text-rose-500 font-bold" title="삭제">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addCustomTabRowInSettings() {
+      tempCustomTabsDraft.push({
+        id: 'ctab_' + Date.now() + Math.random().toString(36).slice(2, 5),
+        icon: '📌',
+        label: '새 업무 메뉴',
+        ownerOnly: false
+      });
+      renderSettingsCustomTabsList();
+    }
+
+    function moveCustomTabDraft(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= tempCustomTabsDraft.length) return;
+      const tmp = tempCustomTabsDraft[idx];
+      tempCustomTabsDraft[idx] = tempCustomTabsDraft[target];
+      tempCustomTabsDraft[target] = tmp;
+      renderSettingsCustomTabsList();
+    }
+
+    function removeCustomTabDraft(idx) {
+      tempCustomTabsDraft.splice(idx, 1);
+      renderSettingsCustomTabsList();
+    }
+
+    function renderCustomTabView() {
+      const cTab = (appState.customTabs || []).find(t => t.id === currentCustomTabId);
+      if (!cTab) { switchTab('schedule'); return; }
+      document.getElementById('custom-tab-view-title').textContent = `${cTab.icon || '📌'} ${cTab.label}`;
+
+      const entries = (appState.customTabEntries && appState.customTabEntries[cTab.id]) || [];
+      const box = document.getElementById('custom-tab-entries-list');
+      if (entries.length === 0) {
+        box.innerHTML = `<div class="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">등록된 항목이 없습니다. 위 입력칸에 내용을 적고 [+ 등록]을 눌러보세요.</div>`;
+        return;
+      }
+
+      box.innerHTML = entries.map(item => `
+        <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3 ${item.done ? 'bg-slate-50 opacity-65' : 'bg-white'}">
+          <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+            <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleCustomTabEntry('${item.id}')" class="mt-1 rounded" />
+            <div>
+              <div class="text-sm font-bold ${item.done ? 'line-through text-slate-400' : 'text-slate-900'}">${item.title}</div>
+              <div class="text-xs text-slate-600 mt-0.5">${item.detail || '-'}</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">${item.createdAt || ''}</div>
+            </div>
+          </label>
+          <button onclick="deleteCustomTabEntry('${item.id}')" class="text-xs text-slate-400 hover:text-rose-600 shrink-0">삭제</button>
+        </div>
+      `).join('');
+    }
+
+    function addCustomTabEntry() {
+      if (!currentCustomTabId) return;
+      const titleEl = document.getElementById('custom-entry-title');
+      const detailEl = document.getElementById('custom-entry-detail');
+      const title = titleEl.value.trim();
+      const detail = detailEl.value.trim();
+      if (!title) { showToast('항목명을 입력해 주세요.', 'warn'); return; }
+
+      if (!appState.customTabEntries) appState.customTabEntries = {};
+      if (!appState.customTabEntries[currentCustomTabId]) appState.customTabEntries[currentCustomTabId] = [];
+
+      appState.customTabEntries[currentCustomTabId].unshift({
+        id: 'ce_' + Date.now(),
+        title,
+        detail,
+        done: false,
+        createdAt: getTodayStr()
+      });
+      titleEl.value = '';
+      detailEl.value = '';
+      saveState();
+      renderCustomTabView();
+      showToast('항목이 등록되었습니다.');
+    }
+
+    function toggleCustomTabEntry(entryId) {
+      const list = appState.customTabEntries?.[currentCustomTabId] || [];
+      const found = list.find(x => x.id === entryId);
+      if (found) { found.done = !found.done; saveState(); renderCustomTabView(); }
+    }
+
+    function deleteCustomTabEntry(entryId) {
+      if (!appState.customTabEntries?.[currentCustomTabId]) return;
+      appState.customTabEntries[currentCustomTabId] = appState.customTabEntries[currentCustomTabId].filter(x => x.id !== entryId);
+      saveState();
+      renderCustomTabView();
+    }
+
+    function openCompanySettingsModal() {
+      const co = appState.companyInfo || DEFAULT_DATA.companyInfo;
+      const labels = appState.tabLabels || DEFAULT_DATA.tabLabels;
+
+      document.getElementById('cfg-companyName').value = co.companyName;
+      document.getElementById('cfg-bizNo').value = co.bizNo;
+      document.getElementById('cfg-ceoName').value = co.ceoName;
+      document.getElementById('cfg-ownerPin').value = appState.ownerPin || '1234';
+      document.getElementById('cfg-address').value = co.address;
+      document.getElementById('cfg-bizType').value = co.bizType;
+      document.getElementById('cfg-bizItem').value = co.bizItem;
+      document.getElementById('cfg-bankAccount').value = co.bankAccount;
+
+      document.getElementById('cfg-tab-schedule').value = labels.schedule;
+      document.getElementById('cfg-tab-quotes').value = labels.quotes;
+      document.getElementById('cfg-tab-gallery').value = labels.gallery;
+      document.getElementById('cfg-tab-clients').value = labels.clients;
+      document.getElementById('cfg-tab-statement').value = labels.statement;
+      document.getElementById('cfg-tab-ledger').value = labels.ledger;
+
+      tempCustomTabsDraft = JSON.parse(JSON.stringify(appState.customTabs || []));
+      renderSettingsCustomTabsList();
+
+      document.getElementById('cfg-scheduleTypes').value = (appState.scheduleTypes || DEFAULT_DATA.scheduleTypes).join(', ');
+      document.getElementById('cfg-scheduleStatuses').value = (appState.scheduleStatuses || DEFAULT_DATA.scheduleStatuses).join(', ');
+      document.getElementById('cfg-googleSheetUrl').value = appState.googleSheetUrl || '';
+      updateGsheetBadge(Boolean(appState.googleSheetUrl));
+
+      document.getElementById('company-settings-modal').classList.remove('hidden');
+    }
+
+    function saveCompanySettings() {
+      appState.companyInfo = {
+        companyName: document.getElementById('cfg-companyName').value.trim() || '디자인신화',
+        bizNo: document.getElementById('cfg-bizNo').value.trim(),
+        ceoName: document.getElementById('cfg-ceoName').value.trim(),
+        address: document.getElementById('cfg-address').value.trim(),
+        bizType: document.getElementById('cfg-bizType').value.trim(),
+        bizItem: document.getElementById('cfg-bizItem').value.trim(),
+        bankAccount: document.getElementById('cfg-bankAccount').value.trim()
+      };
+      const newPin = document.getElementById('cfg-ownerPin').value.trim();
+      if (newPin) appState.ownerPin = newPin;
+      appState.googleSheetUrl = document.getElementById('cfg-googleSheetUrl').value.trim();
+
+      appState.tabLabels = {
+        schedule: document.getElementById('cfg-tab-schedule').value.trim() || '작업 일정표 (메인)',
+        quotes: document.getElementById('cfg-tab-quotes').value.trim() || '자동 견적서 작성',
+        gallery: document.getElementById('cfg-tab-gallery').value.trim() || '업체별 시안·시공사진',
+        clients: document.getElementById('cfg-tab-clients').value.trim() || '거래처DB 목록',
+        statement: document.getElementById('cfg-tab-statement').value.trim() || '거래명세서 발행',
+        ledger: document.getElementById('cfg-tab-ledger').value.trim() || '매출DB · 미수금'
+      };
+
+      appState.customTabs = tempCustomTabsDraft
+        .filter(t => (t.label || '').trim() !== '')
+        .map(t => ({ ...t, icon: (t.icon || '📌').trim(), label: t.label.trim() }));
+
+      const parsedTypes = document.getElementById('cfg-scheduleTypes').value
+        .split(',').map(s => s.trim()).filter(Boolean);
+      const parsedStatuses = document.getElementById('cfg-scheduleStatuses').value
+        .split(',').map(s => s.trim()).filter(Boolean);
+      if (parsedTypes.length > 0) appState.scheduleTypes = parsedTypes;
+      if (parsedStatuses.length > 0) appState.scheduleStatuses = parsedStatuses;
+
+      saveState();
+      applyCompanyAndTabLabelsToUI();
+      if (currentTab === 'schedule') renderScheduleMain();
+      if (currentTab === 'statement') renderStatement();
+      if (currentTab === 'custom') renderCustomTabView();
+      closeModal('company-settings-modal');
+      showToast('회사정보 및 일정 항목 설정이 저장되었습니다!');
+    }
+
+    function exportBackupJson() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `디자인신화_데이터백업_${getTodayStr().replace(/-/g, '')}.json`;
+      link.click();
+      showToast('백업 파일(.json)이 저장되었습니다.');
+    }
+
+    function importBackupJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || typeof parsed !== 'object') throw new Error('invalid');
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          appState = loadState();
+          refreshAllViews();
+          closeModal('company-settings-modal');
+          showToast('백업 파일 복원이 완료되었습니다!');
+        } catch (err) {
+          showToast('올바른 백업 JSON 파일이 아닙니다.', 'warn');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function refreshAllViews() {
+      applyCompanyAndTabLabelsToUI();
+      updateAuthUI();
+      renderScheduleMain();
+      renderClientDatalist();
+      renderCalcMaterialDropdown();
+      renderQuoteList();
+      if (appState.quotes.length > 0) loadQuoteIntoEditor(appState.quotes[0].estNo);
+      else initNewQuote();
+      renderProjectList();
+      renderProjectDetail();
+      renderClientDBTable();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      refreshAllViews();
+      if (appState.googleSheetUrl) {
+        syncFromGoogleSheet(false);
+      }
+    });
+  </script>
+</body>
+</html>

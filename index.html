@@ -233,7 +233,20 @@
               <button onclick="applyScheduleFilter('CRANE', false)" data-sfilter="CRANE" class="sch-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">크레인</button>
               <button onclick="applyScheduleFilter('DONE', false)" data-sfilter="DONE" class="sch-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">시공완료</button>
             </div>
-            <div id="schedule-list-container" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
+            <div id="schedule-list-container" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
+
+            <!-- 메인 화면 빠른 메모란 -->
+            <div class="pt-3 border-t border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black text-slate-800">📌 빠른 현장 · 업무 메모</span>
+                <span id="quick-memo-count" class="text-[11px] font-bold text-slate-400">0건</span>
+              </div>
+              <div class="flex gap-1.5">
+                <input type="text" id="quick-memo-input" onkeydown="if(event.key==='Enter') addQuickMemo()" placeholder="급한 자재발주, 전화요청, 특이사항 메모..." class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs bg-amber-50/40 focus:bg-white focus:border-[#1B365D] outline-none" />
+                <button type="button" onclick="addQuickMemo()" class="navy-bg text-white px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">저장</button>
+              </div>
+              <div id="quick-memo-list" class="space-y-1.5 max-h-44 overflow-y-auto pr-1"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -934,12 +947,18 @@
         { id: 'schedule', kind: 'builtin', icon: '📅', label: '작업 일정표 (메인)', ownerOnly: false },
         { id: 'quotes', kind: 'builtin', icon: '📝', label: '자동 견적서 작성', ownerOnly: false },
         { id: 'gallery', kind: 'builtin', icon: '📸', label: '업체별 시안·시공사진', ownerOnly: false },
-        { id: 'clients', kind: 'builtin', icon: '🏢', label: '거래처DB 목록', ownerOnly: false },
+        { id: 'clients', kind: 'builtin', icon: '🏢', label: '거래처DB 목록', ownerOnly: true },
         { id: 'statement', kind: 'builtin', icon: '🧾', label: '거래명세서 발행', ownerOnly: true },
-        { id: 'ledger', kind: 'builtin', icon: '💼', label: '매출DB · 미수금', ownerOnly: true }
+        { id: 'ledger', kind: 'builtin', icon: '💼', label: '매출DB · 미수금', ownerOnly: true },
+        { id: 'memo_main', kind: 'custom', icon: '📌', label: '메모', ownerOnly: false }
       ],
-      customTabs: [],
+      customTabs: [
+        { id: 'memo_main', kind: 'custom', icon: '📌', label: '메모', ownerOnly: false }
+      ],
       customTabEntries: {},
+      quickMemos: [
+        { id: 'qm_1', text: '실사 출력용 유포지·라미네이팅 필름 재고 확인', done: false, createdAt: '01/01' }
+      ],
       customStamp: { url: '', size: 50 },
       scheduleTypes: ['상담', '실측', '시안작업', '제작/출력', '현장시공', '크레인배차'],
       scheduleStatuses: ['상담예정', '실측대기', '시안중', '제작중', '시공완료'],
@@ -1054,11 +1073,19 @@
             { id: 'schedule', kind: 'builtin', icon: '📅', label: mergedLabels.schedule, ownerOnly: false },
             { id: 'quotes', kind: 'builtin', icon: '📝', label: mergedLabels.quotes, ownerOnly: false },
             { id: 'gallery', kind: 'builtin', icon: '📸', label: mergedLabels.gallery, ownerOnly: false },
-            { id: 'clients', kind: 'builtin', icon: '🏢', label: mergedLabels.clients, ownerOnly: false },
+            { id: 'clients', kind: 'builtin', icon: '🏢', label: mergedLabels.clients, ownerOnly: true },
             { id: 'statement', kind: 'builtin', icon: '🧾', label: mergedLabels.statement, ownerOnly: true },
             { id: 'ledger', kind: 'builtin', icon: '💼', label: mergedLabels.ledger, ownerOnly: true },
             ...customTabs.map(c => ({ id: c.id, kind: 'custom', icon: c.icon || '📌', label: c.label, ownerOnly: Boolean(c.ownerOnly) }))
           ];
+        } else {
+          // 기존 저장 데이터에서도 거래처DB 목록은 대표님 전용으로 보정
+          navItems = navItems.map(item => item.id === 'clients' ? { ...item, ownerOnly: true } : item);
+        }
+
+        // 추가 업무 메뉴에 '메모' 탭이 없으면 자동 보장
+        if (!navItems.some(item => item.id === 'memo_main' || item.label === '메모')) {
+          navItems.push({ id: 'memo_main', kind: 'custom', icon: '📌', label: '메모', ownerOnly: false });
         }
 
         return {
@@ -1069,6 +1096,7 @@
           navItems,
           customTabs,
           customTabEntries: parsed.customTabEntries || {},
+          quickMemos: Array.isArray(parsed.quickMemos) ? parsed.quickMemos : JSON.parse(JSON.stringify(DEFAULT_DATA.quickMemos)),
           customStamp: parsed.customStamp || { url: '', size: 50 },
           scheduleTypes: Array.isArray(parsed.scheduleTypes) && parsed.scheduleTypes.length > 0 ? parsed.scheduleTypes : [...DEFAULT_DATA.scheduleTypes],
           scheduleStatuses: Array.isArray(parsed.scheduleStatuses) && parsed.scheduleStatuses.length > 0 ? parsed.scheduleStatuses : [...DEFAULT_DATA.scheduleStatuses],
@@ -1255,10 +1283,10 @@
       if (isOwnerMode) {
         isOwnerMode = false;
         updateAuthUI();
-        if (currentTab === 'statement' || currentTab === 'ledger') {
+        if (currentTab === 'clients' || currentTab === 'statement' || currentTab === 'ledger') {
           switchTab('schedule');
         }
-        showToast('직원 모드로 전환되었습니다. (매출DB 잠금)', 'info');
+        showToast('직원 모드로 전환되었습니다. (대표님 전용 메뉴 잠금)', 'info');
       } else {
         document.getElementById('pin-input').value = '';
         document.getElementById('pin-modal').classList.remove('hidden');
@@ -1307,7 +1335,7 @@
     }
 
     function switchTab(tab, customId = '') {
-      if ((tab === 'statement' || tab === 'ledger') && !isOwnerMode) {
+      if ((tab === 'clients' || tab === 'statement' || tab === 'ledger') && !isOwnerMode) {
         showToast('대표님 전용 메뉴입니다. 우측 상단에서 대표님 모드로 전환하세요.', 'warn');
         toggleAuthMode();
         return;
@@ -1375,6 +1403,69 @@
 
       renderCalendarGrid();
       renderScheduleList();
+      renderQuickMemos();
+    }
+
+    function renderQuickMemos() {
+      const box = document.getElementById('quick-memo-list');
+      const cntEl = document.getElementById('quick-memo-count');
+      if (!box) return;
+      const list = appState.quickMemos || [];
+      if (cntEl) cntEl.textContent = `${list.filter(m => !m.done).length}건 미완료 / 총 ${list.length}건`;
+
+      if (list.length === 0) {
+        box.innerHTML = `<div class="py-4 text-center text-[11px] text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">등록된 메모가 없습니다.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(m => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${m.done ? 'bg-slate-50 border-slate-200 opacity-65' : 'bg-amber-50/70 border-amber-200'}">
+          <label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" ${m.done ? 'checked' : ''} onchange="toggleQuickMemo('${m.id}')" class="rounded shrink-0" />
+            <span class="text-xs font-medium truncate ${m.done ? 'line-through text-slate-400' : 'text-slate-800'}">${m.text}</span>
+          </label>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-[10px] font-mono text-slate-400">${m.createdAt || ''}</span>
+            <button type="button" onclick="deleteQuickMemo('${m.id}')" class="text-[11px] text-slate-400 hover:text-rose-600 font-bold">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addQuickMemo() {
+      const inp = document.getElementById('quick-memo-input');
+      if (!inp) return;
+      const text = inp.value.trim();
+      if (!text) { showToast('메모 내용을 입력해 주세요.', 'warn'); return; }
+      if (!appState.quickMemos) appState.quickMemos = [];
+      appState.quickMemos.unshift({
+        id: 'qm_' + Date.now(),
+        text,
+        detail: '',
+        done: false,
+        createdAt: getTodayMMDD()
+      });
+      inp.value = '';
+      saveState();
+      renderQuickMemos();
+      if (currentTab === 'custom') renderCustomTabView();
+      showToast('메모가 저장되었습니다. (메모 탭과 실시간 연동)');
+    }
+
+    function toggleQuickMemo(id) {
+      const item = (appState.quickMemos || []).find(m => m.id === id);
+      if (!item) return;
+      item.done = !item.done;
+      saveState();
+      renderQuickMemos();
+      if (currentTab === 'custom') renderCustomTabView();
+    }
+
+    function deleteQuickMemo(id) {
+      appState.quickMemos = (appState.quickMemos || []).filter(m => m.id !== id);
+      saveState();
+      renderQuickMemos();
+      if (currentTab === 'custom') renderCustomTabView();
     }
 
     function applyScheduleFilter(mode, shouldScroll) {
@@ -2808,29 +2899,43 @@
     function renderSettingsCustomTabsList() {
       const box = document.getElementById('cfg-unified-tabs-list');
       if (!box) return;
+      box.innerHTML = tempUnifiedNavDraft.map((t, idx) => {
+        const isBuiltin = t.kind === 'builtin';
+        const groupLabel = isBuiltin ? (t.ownerOnly ? '대표전용' : '기본메뉴') : '추가메뉴';
+        return `
+          <div class="grid grid-cols-12 gap-1 items-center bg-white p-1.5 rounded-lg border border-amber-200">
+            <div class="col-span-2 flex items-center justify-center gap-0.5">
+              <button type="button" onclick="moveUnifiedNavRow(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-[10px] font-bold">▲</button>
+              <button type="button" onclick="moveUnifiedNavRow(${idx}, 1)" ${idx === tempUnifiedNavDraft.length - 1 ? 'disabled' : ''} class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-[10px] font-bold">▼</button>
+            </div>
+            <input type="text" value="${t.icon || '📌'}" maxlength="2" onchange="tempUnifiedNavDraft[${idx}].icon=this.value" class="col-span-1 px-1 py-1 border border-slate-300 rounded text-center bg-slate-50" />
+            <input type="text" value="${t.label}" onchange="tempUnifiedNavDraft[${idx}].label=this.value" placeholder="메뉴 이름" class="col-span-5 px-2 py-1 border border-slate-300 rounded font-bold" />
+            <span class="col-span-2 text-center text-[10px] font-bold px-1 py-0.5 rounded ${isBuiltin ? (t.ownerOnly ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-[#1B365D]') : 'bg-emerald-50 text-emerald-700'}">${groupLabel}</span>
+            <div class="col-span-2 flex items-center justify-end gap-1">
+              ${!isBuiltin ? `
+                <label class="flex items-center gap-0.5 text-[10px] text-slate-600 cursor-pointer" title="대표님 PIN 잠금">
+                  <input type="checkbox" ${t.ownerOnly ? 'checked' : ''} onchange="tempUnifiedNavDraft[${idx}].ownerOnly=this.checked" />🔒
+                </label>
+                <button type="button" onclick="removeCustomTabRowInSettings(${idx})" class="text-rose-500 font-bold px-1">✕</button>
+              ` : `<span class="text-[10px] text-slate-400 pr-1">고정</span>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
 
-      box.innerHTML = tempUnifiedNavDraft.map((t, idx) => `
-        <div class="flex items-center gap-1.5 bg-white p-2 rounded-xl border ${t.kind === 'custom' ? 'border-amber-300' : 'border-slate-200'}">
-          <input type="text" value="${t.icon || '📌'}" onchange="tempUnifiedNavDraft[${idx}].icon=this.value" class="w-9 px-1 py-1 border border-slate-300 rounded-lg text-center" />
-          <input type="text" value="${t.label}" onchange="tempUnifiedNavDraft[${idx}].label=this.value" placeholder="메뉴 이름" class="flex-1 px-2 py-1 border border-slate-300 rounded-lg font-bold" />
-          ${t.kind === 'custom' ? `
-            <label class="flex items-center gap-1 text-[11px] text-slate-600 shrink-0 cursor-pointer">
-              <input type="checkbox" ${t.ownerOnly ? 'checked' : ''} onchange="tempUnifiedNavDraft[${idx}].ownerOnly=this.checked" />
-              <span>대표🔒</span>
-            </label>
-          ` : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">${t.ownerOnly ? '대표전용' : '기본'}</span>`}
-          <button type="button" onclick="moveCustomTabDraft(${idx}, -1)" class="px-1.5 py-1 bg-slate-100 hover:bg-slate-200 rounded text-[11px] font-bold" title="위로">▲</button>
-          <button type="button" onclick="moveCustomTabDraft(${idx}, 1)" class="px-1.5 py-1 bg-slate-100 hover:bg-slate-200 rounded text-[11px] font-bold" title="아래로">▼</button>
-          ${t.kind === 'custom'
-            ? `<button type="button" onclick="removeCustomTabDraft(${idx})" class="px-1.5 py-1 text-rose-500 font-bold" title="삭제">✕</button>`
-            : `<span class="w-5"></span>`}
-        </div>
-      `).join('');
+    function moveUnifiedNavRow(idx, delta) {
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= tempUnifiedNavDraft.length) return;
+      const temp = tempUnifiedNavDraft[idx];
+      tempUnifiedNavDraft[idx] = tempUnifiedNavDraft[targetIdx];
+      tempUnifiedNavDraft[targetIdx] = temp;
+      renderSettingsCustomTabsList();
     }
 
     function addCustomTabRowInSettings() {
       tempUnifiedNavDraft.push({
-        id: 'ctab_' + Date.now() + Math.random().toString(36).slice(2, 5),
+        id: 'ctab_' + Date.now(),
         kind: 'custom',
         icon: '📌',
         label: '새 업무 메뉴',
@@ -2839,28 +2944,47 @@
       renderSettingsCustomTabsList();
     }
 
-    function moveCustomTabDraft(idx, dir) {
-      const target = idx + dir;
-      if (target < 0 || target >= tempUnifiedNavDraft.length) return;
-      const tmp = tempUnifiedNavDraft[idx];
-      tempUnifiedNavDraft[idx] = tempUnifiedNavDraft[target];
-      tempUnifiedNavDraft[target] = tmp;
+    function removeCustomTabRowInSettings(idx) {
+      tempUnifiedNavDraft.splice(idx, 1);
       renderSettingsCustomTabsList();
     }
 
-    function removeCustomTabDraft(idx) {
-      if (tempUnifiedNavDraft[idx]?.kind !== 'custom') return;
-      tempUnifiedNavDraft.splice(idx, 1);
-      renderSettingsCustomTabsList();
+    function isLinkedMainMemoTab(cTab) {
+      return cTab && (cTab.id === 'memo_main' || cTab.label === '메모');
     }
 
     function renderCustomTabView() {
       const cTab = (appState.navItems || []).find(t => t.id === currentCustomTabId) || (appState.customTabs || []).find(t => t.id === currentCustomTabId);
       if (!cTab) { switchTab('schedule'); return; }
-      document.getElementById('custom-tab-view-title').textContent = `${cTab.icon || '📌'} ${cTab.label}`;
+      const linkedMemo = isLinkedMainMemoTab(cTab);
+      document.getElementById('custom-tab-view-title').textContent = linkedMemo
+        ? `${cTab.icon || '📌'} ${cTab.label} (메인 화면 빠른 메모와 실시간 연동)`
+        : `${cTab.icon || '📌'} ${cTab.label}`;
+
+      const box = document.getElementById('custom-tab-entries-list');
+      if (linkedMemo) {
+        const memos = appState.quickMemos || [];
+        if (memos.length === 0) {
+          box.innerHTML = `<div class="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">등록된 메모가 없습니다. 위 입력칸이나 메인 화면에서 메모를 추가해 보세요.</div>`;
+          return;
+        }
+        box.innerHTML = memos.map(item => `
+          <div class="p-3 rounded-xl border flex items-center justify-between gap-3 ${item.done ? 'bg-slate-50 border-slate-200 opacity-65' : 'bg-amber-50/50 border-amber-200'}">
+            <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+              <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleQuickMemo('${item.id}')" class="mt-1 rounded" />
+              <div>
+                <div class="text-sm font-bold ${item.done ? 'line-through text-slate-400' : 'text-slate-900'}">${item.text}</div>
+                ${item.detail ? `<div class="text-xs text-slate-600 mt-0.5">${item.detail}</div>` : ''}
+                <div class="text-[10px] text-slate-400 mt-0.5">${item.createdAt || ''} · 메인화면 연동</div>
+              </div>
+            </label>
+            <button onclick="deleteQuickMemo('${item.id}')" class="text-xs text-slate-400 hover:text-rose-600 shrink-0 font-bold">삭제</button>
+          </div>
+        `).join('');
+        return;
+      }
 
       const entries = (appState.customTabEntries && appState.customTabEntries[cTab.id]) || [];
-      const box = document.getElementById('custom-tab-entries-list');
       if (entries.length === 0) {
         box.innerHTML = `<div class="py-10 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">등록된 항목이 없습니다. 위 입력칸에 내용을 적고 [+ 등록]을 눌러보세요.</div>`;
         return;
@@ -2883,11 +3007,30 @@
 
     function addCustomTabEntry() {
       if (!currentCustomTabId) return;
+      const cTab = (appState.navItems || []).find(t => t.id === currentCustomTabId) || (appState.customTabs || []).find(t => t.id === currentCustomTabId);
       const titleEl = document.getElementById('custom-entry-title');
       const detailEl = document.getElementById('custom-entry-detail');
       const title = titleEl.value.trim();
       const detail = detailEl.value.trim();
       if (!title) { showToast('항목명을 입력해 주세요.', 'warn'); return; }
+
+      if (isLinkedMainMemoTab(cTab)) {
+        if (!appState.quickMemos) appState.quickMemos = [];
+        appState.quickMemos.unshift({
+          id: 'qm_' + Date.now(),
+          text: detail ? `${title} - ${detail}` : title,
+          detail: '',
+          done: false,
+          createdAt: getTodayMMDD()
+        });
+        titleEl.value = '';
+        detailEl.value = '';
+        saveState();
+        renderCustomTabView();
+        renderQuickMemos();
+        showToast('메모가 등록되었습니다. (메인 화면에도 반영됨)');
+        return;
+      }
 
       if (!appState.customTabEntries) appState.customTabEntries = {};
       if (!appState.customTabEntries[currentCustomTabId]) appState.customTabEntries[currentCustomTabId] = [];
